@@ -2,10 +2,10 @@
   "name": "FitTracker Pro",
   "short_name": "FitTracker",
   "description": "Muscle Gain & Fat Loss Tracker – Diet, Workouts, Progress",
-  "start_url": "/",
+  "start_url": "./",
   "display": "standalone",
-  "background_color": "#0f1117",
-  "theme_color": "#6c63ff",
+  "background_color": "#090b10",
+  "theme_color": "#090b10",
   "orientation": "portrait-primary",
   "icons": [
     {
@@ -23,7 +23,7 @@
   ],
   "categories": ["health", "fitness", "lifestyle"],
   "shortcuts": [
-    { "name": "Log Food",    "url": "/?page=nutrition", "description": "Quick food log" },
-    { "name": "Log Workout", "url": "/?page=workout",   "description": "Quick workout log" }
+    { "name": "Log Food",    "url": "./?page=nutrition", "description": "Quick food log" },
+    { "name": "Log Workout", "url": "./?page=workout",   "description": "Quick workout log" }
   ]
 }
