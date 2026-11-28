@@ -1,4 +1,4 @@
-# 💪 FitTracker Pro
+# 💪 Muscle Tracker
 
 A complete **Muscle Gain & Fat Loss Tracker** – runs entirely in your browser, no server needed.
 

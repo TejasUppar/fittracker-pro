@@ -1,6 +1,6 @@
 {
-  "name": "FitTracker Pro",
-  "short_name": "FitTracker",
+  "name": "Muscle Tracker",
+  "short_name": "Muscle Tracker",
   "description": "Muscle Gain & Fat Loss Tracker – Diet, Workouts, Progress",
   "start_url": "./",
   "display": "standalone",

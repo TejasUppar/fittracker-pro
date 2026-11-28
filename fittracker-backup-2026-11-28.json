@@ -1,0 +1,36 @@
+{
+  "units": "metric",
+  "profile": {
+    "name": "Tejas",
+    "age": 20,
+    "gender": "male",
+    "weight": 45,
+    "height": 168,
+    "activity": "1.2",
+    "goal": "bulk",
+    "targetWeight": 60,
+    "weeks": 12
+  },
+  "targets": {
+    "calories": 2036,
+    "protein": 99,
+    "carbs": 268,
+    "fat": 63,
+    "fiber": 38,
+    "sugar": 51,
+    "sodium": 2300,
+    "water": 1.6,
+    "tdee": 1686,
+    "bmr": 1405
+  },
+  "foodLog": {},
+  "workoutLog": {},
+  "waterLog": {},
+  "weightLog": [
+    {
+      "date": "2026-11-28",
+      "weight": 45
+    }
+  ],
+  "measurements": []
+}

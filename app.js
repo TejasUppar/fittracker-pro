@@ -1,6 +1,6 @@
 'use strict';
 /* ============================================================
-   FitTracker Pro — app.js
+   Muscle Tracker — app.js
    Precision Muscle Gain & Fat Loss Engine
    ============================================================ */
 
@@ -960,7 +960,7 @@ function exportData() {
   const url  = URL.createObjectURL(blob);
   const a    = document.createElement('a');
   a.href     = url;
-  a.download = `fittracker-backup-${today()}.json`;
+  a.download = `muscletracker-backup-${today()}.json`;
   a.click();
   URL.revokeObjectURL(url);
   showToast('Backup downloaded!', 'success');
