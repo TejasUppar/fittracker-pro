@@ -2,37 +2,72 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FitTracker Pro – Muscle Gain & Fat Loss</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>FitTracker Pro — Precision Muscle Gain & Fat Loss</title>
+  <meta name="description" content="Precision nutrition, macro, and workout tracker for muscle gain and fat loss. Works offline on Android, iOS, and Desktop." />
+
+  <!-- Open Graph / Social Sharing -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="FitTracker Pro — Precision Muscle Gain & Fat Loss" />
+  <meta property="og:description" content="Calculate BMR, TDEE, daily protein, carbs, fats, water, and track workouts anywhere." />
+  <meta property="og:image" content="icon-512.png" />
+
   <!-- PWA -->
   <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#6c63ff" />
+  <meta name="theme-color" content="#090b10" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="FitTracker" />
+  <meta name="apple-mobile-web-app-title" content="FitTracker Pro" />
   <link rel="apple-touch-icon" href="icon-192.png" />
-  <!-- Mobile optimized -->
+  <link rel="icon" type="image/png" href="icon-192.png" />
   <meta name="mobile-web-app-capable" content="yes" />
+
+  <!-- Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
   <link rel="stylesheet" href="style.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 </head>
 <body>
 
+<!-- Toast Container -->
+<div id="toast-container" aria-live="polite"></div>
+
 <!-- ───────────────── SIDEBAR ───────────────── -->
 <aside class="sidebar" id="sidebar">
   <div class="sidebar-logo">
-    <span class="logo-icon">💪</span>
-    <span class="logo-text">FitTracker<br><small>Pro</small></span>
+    <div class="logo-badge">⚡</div>
+    <div class="logo-text">FitTracker<span class="logo-pro">PRO</span></div>
   </div>
+
   <nav class="sidebar-nav">
-    <a href="#" class="nav-item active" data-page="dashboard"><span>🏠</span> Dashboard</a>
-    <a href="#" class="nav-item" data-page="profile"><span>👤</span> Profile & Goals</a>
-    <a href="#" class="nav-item" data-page="nutrition"><span>🥗</span> Nutrition</a>
-    <a href="#" class="nav-item" data-page="workout"><span>🏋️</span> Workouts</a>
-    <a href="#" class="nav-item" data-page="progress"><span>📈</span> Progress</a>
+    <a href="#" class="nav-item active" data-page="dashboard">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+      <span>Dashboard</span>
+    </a>
+    <a href="#" class="nav-item" data-page="profile">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      <span>Profile &amp; Goals</span>
+    </a>
+    <a href="#" class="nav-item" data-page="nutrition">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>
+      <span>Nutrition</span>
+    </a>
+    <a href="#" class="nav-item" data-page="workout">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6.5 6.5h11M6.5 17.5h11M4 10v4M20 10v4M7 7v10M17 7v10"/></svg>
+      <span>Workouts</span>
+    </a>
+    <a href="#" class="nav-item" data-page="progress">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      <span>Progress</span>
+    </a>
   </nav>
+
   <div class="sidebar-footer">
-    <span id="today-date"></span>
+    <div class="status-pill"><span class="status-dot"></span> Offline-Ready PWA</div>
+    <div id="today-date" class="footer-date"></div>
   </div>
 </aside>
 
@@ -41,82 +76,124 @@
 
   <!-- TOP BAR -->
   <header class="topbar">
-    <button class="hamburger" id="hamburger">☰</button>
-    <h1 class="topbar-title" id="page-title">Dashboard</h1>
+    <div class="topbar-left">
+      <div class="mobile-brand">⚡ <span>FitTracker Pro</span></div>
+      <h1 class="topbar-title" id="page-title">Dashboard</h1>
+    </div>
     <div class="topbar-right">
-      <span class="greeting" id="greeting">Hi there!</span>
+      <div class="unit-toggle" title="Switch Metric / Imperial Units">
+        <button type="button" id="unit-metric" class="unit-btn active" onclick="setUnits('metric')">KG/CM</button>
+        <button type="button" id="unit-imperial" class="unit-btn" onclick="setUnits('imperial')">LBS/FT</button>
+      </div>
+      <span class="greeting" id="greeting">Welcome!</span>
     </div>
   </header>
 
   <!-- ══════════ PAGE: DASHBOARD ══════════ -->
   <section class="page active" id="page-dashboard">
+    <!-- Setup Banner if no profile -->
+    <div class="hero-banner" id="setup-banner" style="display:none">
+      <div>
+        <h2>Set up your body profile in 30 seconds</h2>
+        <p>Enter your weight, height, age, and goal to unlock personalized daily calories, protein, carbs, fats, and hydration targets.</p>
+      </div>
+      <button class="btn" onclick="navigate('profile')">Configure Profile →</button>
+    </div>
+
     <div class="cards-row">
       <div class="card macro-card calories">
-        <div class="macro-icon">🔥</div>
-        <div class="macro-info">
+        <div class="macro-top">
           <span class="macro-label">Calories</span>
-          <span class="macro-value" id="dash-cal">–</span>
-          <span class="macro-sub" id="dash-cal-rem">Set profile first</span>
+          <span class="macro-pill cal-pill">kcal</span>
         </div>
+        <div class="macro-value num" id="dash-cal">0</div>
+        <div class="macro-bar"><div class="macro-bar-fill" id="bar-cal" style="width:0%"></div></div>
+        <div class="macro-sub" id="dash-cal-rem">Set profile first</div>
       </div>
+
       <div class="card macro-card protein">
-        <div class="macro-icon">🥩</div>
-        <div class="macro-info">
+        <div class="macro-top">
           <span class="macro-label">Protein</span>
-          <span class="macro-value" id="dash-prot">–</span>
-          <span class="macro-sub" id="dash-prot-rem">–</span>
+          <span class="macro-pill prot-pill">g</span>
         </div>
+        <div class="macro-value num" id="dash-prot">0g</div>
+        <div class="macro-bar"><div class="macro-bar-fill" id="bar-prot" style="width:0%"></div></div>
+        <div class="macro-sub" id="dash-prot-rem">–</div>
       </div>
+
       <div class="card macro-card carbs">
-        <div class="macro-icon">🌾</div>
-        <div class="macro-info">
+        <div class="macro-top">
           <span class="macro-label">Carbs</span>
-          <span class="macro-value" id="dash-carb">–</span>
-          <span class="macro-sub" id="dash-carb-rem">–</span>
+          <span class="macro-pill carb-pill">g</span>
         </div>
+        <div class="macro-value num" id="dash-carb">0g</div>
+        <div class="macro-bar"><div class="macro-bar-fill" id="bar-carb" style="width:0%"></div></div>
+        <div class="macro-sub" id="dash-carb-rem">–</div>
       </div>
+
       <div class="card macro-card fat">
-        <div class="macro-icon">🫒</div>
-        <div class="macro-info">
-          <span class="macro-label">Fat</span>
-          <span class="macro-value" id="dash-fat">–</span>
-          <span class="macro-sub" id="dash-fat-rem">–</span>
+        <div class="macro-top">
+          <span class="macro-label">Fats</span>
+          <span class="macro-pill fat-pill">g</span>
         </div>
+        <div class="macro-value num" id="dash-fat">0g</div>
+        <div class="macro-bar"><div class="macro-bar-fill" id="bar-fat" style="width:0%"></div></div>
+        <div class="macro-sub" id="dash-fat-rem">–</div>
       </div>
+
       <div class="card macro-card water">
-        <div class="macro-icon">💧</div>
-        <div class="macro-info">
-          <span class="macro-label">Water (L)</span>
-          <span class="macro-value" id="dash-water">–</span>
-          <span class="macro-sub" id="dash-water-rem">–</span>
+        <div class="macro-top">
+          <span class="macro-label">Hydration</span>
+          <div class="water-controls">
+            <button type="button" class="water-btn" onclick="addWater(-0.25)" title="-250ml">−</button>
+            <button type="button" class="water-btn" onclick="addWater(0.25)" title="+250ml">+</button>
+          </div>
         </div>
+        <div class="macro-value num" id="dash-water">0.0L</div>
+        <div class="macro-bar"><div class="macro-bar-fill" id="bar-water" style="width:0%"></div></div>
+        <div class="macro-sub" id="dash-water-rem">Tap + to log 250ml</div>
       </div>
     </div>
 
     <div class="dash-row">
       <div class="card flex-card">
-        <h3>Today's Intake Ring</h3>
-        <div class="ring-wrap"><canvas id="ringChart" width="200" height="200"></canvas></div>
+        <div class="card-head">
+          <h3>Macro Split &amp; Intake</h3>
+          <span class="card-tag" id="ring-pct">0%</span>
+        </div>
+        <div class="ring-wrap">
+          <canvas id="ringChart" width="200" height="200"></canvas>
+        </div>
         <div class="ring-legend" id="ring-legend"></div>
       </div>
+
       <div class="card flex-card">
-        <h3>BMI & Body Metrics</h3>
+        <div class="card-head">
+          <h3>Body Metrics</h3>
+          <button class="btn-ghost" onclick="navigate('profile')">Edit</button>
+        </div>
         <div class="metrics-grid" id="metrics-grid">
-          <p class="empty-state">Fill in your profile to see metrics.</p>
+          <p class="empty-state">Fill in your profile to see BMI, lean mass, and goal.</p>
         </div>
       </div>
+
       <div class="card flex-card">
-        <h3>Today's Workout</h3>
+        <div class="card-head">
+          <h3>Today's Training</h3>
+          <button class="btn-ghost" onclick="navigate('workout')">+ Log</button>
+        </div>
         <div id="dash-workout-summary">
           <p class="empty-state">No workout logged today.</p>
         </div>
-        <button class="btn-sm" onclick="navigate('workout')">+ Log Workout</button>
       </div>
     </div>
 
     <div class="card">
-      <h3>Macro Trend (Last 7 Days)</h3>
-      <canvas id="trendChart" height="80"></canvas>
+      <div class="card-head">
+        <h3>7-Day Calorie &amp; Protein Consistency</h3>
+        <span class="card-tag">Last 7 Days</span>
+      </div>
+      <canvas id="trendChart" height="85"></canvas>
     </div>
   </section>
 
@@ -124,61 +201,83 @@
   <section class="page" id="page-profile">
     <div class="two-col">
       <div class="card">
-        <h3>Personal Information</h3>
+        <div class="card-head">
+          <h3>Personal Biometrics &amp; Goal</h3>
+          <span class="card-tag" id="profile-unit-tag">Metric (kg/cm)</span>
+        </div>
         <form id="profile-form" class="form-grid">
           <label>Name
-            <input type="text" id="p-name" placeholder="Your name" />
+            <input type="text" id="p-name" placeholder="e.g. Alex" />
           </label>
           <label>Age (years)
-            <input type="number" id="p-age" placeholder="e.g. 25" min="10" max="100" />
+            <input type="number" id="p-age" placeholder="e.g. 26" min="12" max="100" required />
           </label>
-          <label>Gender
+          <label>Biological Sex
             <select id="p-gender">
               <option value="male">Male</option>
               <option value="female">Female</option>
             </select>
           </label>
-          <label>Weight (kg)
-            <input type="number" id="p-weight" placeholder="e.g. 75" step="0.1" />
+          <label id="lbl-weight">Weight (kg)
+            <input type="number" id="p-weight" placeholder="e.g. 75" step="0.1" required />
           </label>
-          <label>Height (cm)
-            <input type="number" id="p-height" placeholder="e.g. 175" />
+          <label id="lbl-height">Height (cm)
+            <input type="number" id="p-height" placeholder="e.g. 178" step="0.1" required />
           </label>
           <label>Activity Level
             <select id="p-activity">
-              <option value="1.2">Sedentary (little/no exercise)</option>
-              <option value="1.375">Lightly Active (1-3d/wk)</option>
-              <option value="1.55" selected>Moderately Active (3-5d/wk)</option>
-              <option value="1.725">Very Active (6-7d/wk)</option>
-              <option value="1.9">Extra Active (athlete)</option>
+              <option value="1.2">Sedentary (desk job, little exercise)</option>
+              <option value="1.375">Lightly Active (1–3 days/week)</option>
+              <option value="1.55" selected>Moderately Active (3–5 days/week)</option>
+              <option value="1.725">Very Active (6–7 days/week)</option>
+              <option value="1.9">Athlete (2× daily training)</option>
             </select>
           </label>
-          <label class="full">Goal
+          <label class="full">Primary Goal
             <select id="p-goal">
-              <option value="cut">Fat Loss (Cut)</option>
-              <option value="bulk">Muscle Gain (Bulk)</option>
-              <option value="maintain">Maintain / Recomp</option>
+              <option value="cut">🔥 Fat Loss (Cut — Lean Deficit)</option>
+              <option value="bulk">💪 Muscle Gain (Bulk — Lean Surplus)</option>
+              <option value="maintain">⚖️ Body Recomposition / Maintain</option>
             </select>
           </label>
-          <label>Target Weight (kg)
-            <input type="number" id="p-target-weight" placeholder="e.g. 68" step="0.1" />
+          <label id="lbl-target-weight">Target Weight (kg)
+            <input type="number" id="p-target-weight" placeholder="e.g. 70" step="0.1" />
           </label>
-          <label>Weeks to Goal
-            <input type="number" id="p-weeks" placeholder="e.g. 12" min="1" max="52" />
+          <label>Timeline (Weeks)
+            <input type="number" id="p-weeks" placeholder="e.g. 12" min="1" max="104" />
           </label>
-          <button type="submit" class="btn full">Calculate & Save</button>
+          <button type="submit" class="btn full">Calculate &amp; Save Targets</button>
         </form>
       </div>
 
-      <div class="card">
-        <h3>Your Daily Targets</h3>
-        <div id="targets-output">
-          <p class="empty-state">Fill in your profile and click Calculate.</p>
+      <div class="stack-col">
+        <div class="card">
+          <h3>Daily Nutrition Targets</h3>
+          <div id="targets-output">
+            <p class="empty-state">Enter your biometrics and click Calculate to generate your daily intake plan.</p>
+          </div>
         </div>
 
-        <h3 style="margin-top:1.5rem">Body Analysis</h3>
-        <div id="body-analysis">
-          <p class="empty-state">Awaiting profile data.</p>
+        <div class="card">
+          <h3>Body Composition Estimates</h3>
+          <div id="body-analysis">
+            <p class="empty-state">Awaiting profile data.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Cross-Device Backup &amp; Sync</h3>
+            <span class="card-tag">JSON</span>
+          </div>
+          <p class="muted-note">Export your logs to move between Android, iPhone, and Desktop anytime.</p>
+          <div class="inline-form" style="margin-top:.75rem">
+            <button type="button" class="btn-outline" onclick="exportData()">⬇ Export Backup</button>
+            <label class="btn-outline file-btn">
+              ⬆ Import Backup
+              <input type="file" id="import-file" accept=".json" onchange="importData(event)" hidden />
+            </label>
+          </div>
         </div>
       </div>
     </div>
@@ -188,23 +287,23 @@
   <section class="page" id="page-nutrition">
     <div class="two-col">
       <div class="card">
-        <h3>Log Food Item</h3>
+        <h3>Log Food &amp; Macros</h3>
         <form id="food-form" class="form-grid">
           <label class="full">Food Name
-            <input type="text" id="f-name" placeholder="e.g. Chicken Breast" list="food-suggestions" />
+            <input type="text" id="f-name" placeholder="Search or type food (e.g. Chicken Breast)" list="food-suggestions" required />
             <datalist id="food-suggestions"></datalist>
           </label>
           <label>Calories (kcal)
-            <input type="number" id="f-cal" placeholder="250" min="0" />
+            <input type="number" id="f-cal" placeholder="165" min="0" required />
           </label>
           <label>Protein (g)
-            <input type="number" id="f-prot" placeholder="30" min="0" step="0.1" />
+            <input type="number" id="f-prot" placeholder="31" min="0" step="0.1" />
           </label>
           <label>Carbs (g)
             <input type="number" id="f-carb" placeholder="0" min="0" step="0.1" />
           </label>
           <label>Fat (g)
-            <input type="number" id="f-fat" placeholder="5" min="0" step="0.1" />
+            <input type="number" id="f-fat" placeholder="3.6" min="0" step="0.1" />
           </label>
           <label>Fiber (g)
             <input type="number" id="f-fiber" placeholder="0" min="0" step="0.1" />
@@ -213,9 +312,9 @@
             <input type="number" id="f-sugar" placeholder="0" min="0" step="0.1" />
           </label>
           <label>Sodium (mg)
-            <input type="number" id="f-sodium" placeholder="0" min="0" />
+            <input type="number" id="f-sodium" placeholder="74" min="0" />
           </label>
-          <label>Meal Type
+          <label>Meal Slot
             <select id="f-meal">
               <option>Breakfast</option>
               <option>Lunch</option>
@@ -225,20 +324,23 @@
               <option>Post-Workout</option>
             </select>
           </label>
-          <label>Quantity
+          <label>Servings
             <input type="number" id="f-qty" placeholder="1" min="0.1" step="0.1" value="1" />
           </label>
-          <button type="submit" class="btn full">Add Food</button>
+          <button type="submit" class="btn full">+ Add to Today's Log</button>
         </form>
 
-        <div style="margin-top:1rem">
-          <h4>Quick Add (Common Foods)</h4>
+        <div class="quick-section">
+          <h4>Quick Fill Presets</h4>
           <div class="quick-foods" id="quick-foods"></div>
         </div>
       </div>
 
       <div class="card">
-        <h3>Today's Food Log</h3>
+        <div class="card-head">
+          <h3>Today's Intake</h3>
+          <span class="card-tag" id="food-count-tag">0 items</span>
+        </div>
         <div class="macro-progress-wrap" id="macro-bars"></div>
         <div id="food-log-list">
           <p class="empty-state">No food logged yet today.</p>
@@ -255,10 +357,10 @@
         <h3>Log Exercise</h3>
         <form id="workout-form" class="form-grid">
           <label class="full">Exercise Name
-            <input type="text" id="w-name" placeholder="e.g. Bench Press" list="exercise-list" />
+            <input type="text" id="w-name" placeholder="e.g. Bench Press" list="exercise-list" required />
             <datalist id="exercise-list"></datalist>
           </label>
-          <label>Category
+          <label>Muscle Group
             <select id="w-cat">
               <option>Chest</option>
               <option>Back</option>
@@ -271,32 +373,37 @@
             </select>
           </label>
           <label>Sets
-            <input type="number" id="w-sets" placeholder="3" min="1" max="20" />
+            <input type="number" id="w-sets" placeholder="3" min="1" max="30" />
           </label>
           <label>Reps
-            <input type="number" id="w-reps" placeholder="10" min="1" max="100" />
+            <input type="number" id="w-reps" placeholder="10" min="1" max="200" />
           </label>
-          <label>Weight (kg)
+          <label id="lbl-w-weight">Weight (kg)
             <input type="number" id="w-weight" placeholder="60" min="0" step="0.5" />
           </label>
           <label>Duration (min)
-            <input type="number" id="w-duration" placeholder="45" min="1" />
+            <input type="number" id="w-duration" placeholder="15" min="1" />
           </label>
           <label>Calories Burned
-            <input type="number" id="w-calories" placeholder="auto-estimated" min="0" />
+            <input type="number" id="w-calories" placeholder="Auto-estimated" min="0" />
           </label>
           <label class="full">Notes
-            <input type="text" id="w-notes" placeholder="Optional notes..." />
+            <input type="text" id="w-notes" placeholder="e.g. RPE 8, felt strong" />
           </label>
-          <button type="submit" class="btn full">Log Exercise</button>
+          <button type="submit" class="btn full">+ Log Exercise</button>
         </form>
 
-        <h4 style="margin-top:1.2rem">Workout Templates</h4>
-        <div class="template-buttons" id="workout-templates"></div>
+        <div class="quick-section">
+          <h4>One-Tap Workout Splits</h4>
+          <div class="template-buttons" id="workout-templates"></div>
+        </div>
       </div>
 
       <div class="card">
-        <h3>Today's Workout Log</h3>
+        <div class="card-head">
+          <h3>Today's Session</h3>
+          <span class="card-tag" id="workout-count-tag">0 exercises</span>
+        </div>
         <div id="workout-log-list">
           <p class="empty-state">No exercises logged today.</p>
         </div>
@@ -308,40 +415,40 @@
   <!-- ══════════ PAGE: PROGRESS ══════════ -->
   <section class="page" id="page-progress">
     <div class="card">
-      <h3>Log Body Weight</h3>
+      <h3>Check-In Body Weight</h3>
       <div class="inline-form">
-        <input type="number" id="prog-weight" placeholder="Today's weight (kg)" step="0.1" />
+        <input type="number" id="prog-weight" placeholder="Today's weight" step="0.1" />
         <input type="date" id="prog-date" />
-        <button class="btn" onclick="logWeight()">Log</button>
+        <button type="button" class="btn" onclick="logWeight()">Save Weight</button>
       </div>
     </div>
 
-    <div class="cards-row" style="margin-top:1rem">
-      <div class="card flex-card">
-        <h3>Weight Progress</h3>
-        <canvas id="weightChart" height="140"></canvas>
+    <div class="two-col" style="margin-top:1rem">
+      <div class="card">
+        <h3>Weight Trend</h3>
+        <canvas id="weightChart" height="150"></canvas>
       </div>
-      <div class="card flex-card">
-        <h3>Calorie History</h3>
-        <canvas id="calChart" height="140"></canvas>
+      <div class="card">
+        <h3>14-Day Calorie History</h3>
+        <canvas id="calChart" height="150"></canvas>
       </div>
     </div>
 
     <div class="card" style="margin-top:1rem">
-      <h3>Macro Breakdown History</h3>
-      <canvas id="macroHistChart" height="80"></canvas>
+      <h3>14-Day Macro Breakdown</h3>
+      <canvas id="macroHistChart" height="85"></canvas>
     </div>
 
     <div class="card" style="margin-top:1rem">
-      <h3>Measurements Tracker</h3>
+      <h3>Body Measurements</h3>
       <div class="form-grid" id="measurements-form">
-        <label>Chest (cm)<input type="number" id="m-chest" placeholder="e.g. 95" step="0.1" /></label>
+        <label>Chest (cm)<input type="number" id="m-chest" placeholder="e.g. 98" step="0.1" /></label>
         <label>Waist (cm)<input type="number" id="m-waist" placeholder="e.g. 80" step="0.1" /></label>
-        <label>Hips (cm)<input type="number" id="m-hips" placeholder="e.g. 95" step="0.1" /></label>
-        <label>Bicep (cm)<input type="number" id="m-bicep" placeholder="e.g. 35" step="0.1" /></label>
-        <label>Thigh (cm)<input type="number" id="m-thigh" placeholder="e.g. 55" step="0.1" /></label>
-        <label>Body Fat %<input type="number" id="m-bf" placeholder="e.g. 18" step="0.1" /></label>
-        <button class="btn full" onclick="saveMeasurements()">Save Measurements</button>
+        <label>Hips (cm)<input type="number" id="m-hips" placeholder="e.g. 96" step="0.1" /></label>
+        <label>Bicep (cm)<input type="number" id="m-bicep" placeholder="e.g. 36" step="0.1" /></label>
+        <label>Thigh (cm)<input type="number" id="m-thigh" placeholder="e.g. 56" step="0.1" /></label>
+        <label>Body Fat %<input type="number" id="m-bf" placeholder="e.g. 16.5" step="0.1" /></label>
+        <button type="button" class="btn full" onclick="saveMeasurements()">Save Measurements</button>
       </div>
       <div id="measurement-history" style="margin-top:1rem"></div>
     </div>
@@ -351,41 +458,32 @@
 
 <!-- Mobile Bottom Navigation -->
 <nav class="bottom-nav" id="bottom-nav">
-  <button class="bottom-nav-item active" data-page="dashboard" onclick="navigate('dashboard');setBottomNav(this)">
+  <button class="bottom-nav-item active" data-page="dashboard" onclick="navigate('dashboard')">
     <span class="bn-icon">🏠</span><span>Home</span>
   </button>
-  <button class="bottom-nav-item" data-page="profile" onclick="navigate('profile');setBottomNav(this)">
+  <button class="bottom-nav-item" data-page="profile" onclick="navigate('profile')">
     <span class="bn-icon">👤</span><span>Profile</span>
   </button>
-  <button class="bottom-nav-item" data-page="nutrition" onclick="navigate('nutrition');setBottomNav(this)">
+  <button class="bottom-nav-item" data-page="nutrition" onclick="navigate('nutrition')">
     <span class="bn-icon">🥗</span><span>Nutrition</span>
   </button>
-  <button class="bottom-nav-item" data-page="workout" onclick="navigate('workout');setBottomNav(this)">
+  <button class="bottom-nav-item" data-page="workout" onclick="navigate('workout')">
     <span class="bn-icon">🏋️</span><span>Workout</span>
   </button>
-  <button class="bottom-nav-item" data-page="progress" onclick="navigate('progress');setBottomNav(this)">
+  <button class="bottom-nav-item" data-page="progress" onclick="navigate('progress')">
     <span class="bn-icon">📈</span><span>Progress</span>
   </button>
 </nav>
 
 <script src="app.js"></script>
 <script>
-  // Register Service Worker for offline/PWA support
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
     });
   }
-  // Handle shortcut URL params
   const sp = new URLSearchParams(location.search);
   if (sp.get('page')) window.addEventListener('DOMContentLoaded', () => navigate(sp.get('page')));
-
-  // Bottom nav sync
-  function setBottomNav(el) {
-    document.querySelectorAll('.bottom-nav-item').forEach(b => b.classList.remove('active'));
-    el.classList.add('active');
-  }
-  window.setBottomNav = setBottomNav;
 </script>
 </body>
 </html>
