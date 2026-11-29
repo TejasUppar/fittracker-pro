@@ -1039,19 +1039,516 @@ function init() {
     renderBodyAnalysis();
   }
 
+  updateAiModeUI();
+  document.getElementById('ai-food-prompt')?.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); aiParseFoodPrompt(); }
+  });
+  document.getElementById('ai-workout-prompt')?.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); aiParseWorkoutPrompt(); }
+  });
+
   renderFoodLog();
   renderWorkoutLog();
   refreshDashboard();
 }
 
-window.navigate         = navigate;
-window.setUnits         = setUnits;
-window.addWater         = addWater;
-window.logWeight        = logWeight;
-window.saveMeasurements = saveMeasurements;
-window.removeFood       = removeFood;
-window.removeWorkout    = removeWorkout;
-window.exportData       = exportData;
-window.importData       = importData;
+// ─── AI Engine (Gemini Cloud + Built-in Smart Offline AI) ────
+function saveGeminiKey() {
+  const key = (document.getElementById('gemini-key-input')?.value || '').trim();
+  state.geminiKey = key || '';
+  save();
+  updateAiModeUI();
+  showToast(key ? 'Gemini Cloud AI enabled!' : 'Switched to Built-in Smart AI', 'success');
+}
+
+function updateAiModeUI() {
+  const tag = document.getElementById('ai-mode-tag');
+  const inp = document.getElementById('gemini-key-input');
+  if (inp && state.geminiKey) inp.value = state.geminiKey;
+  if (tag) {
+    tag.textContent = state.geminiKey ? 'Gemini Cloud Active' : 'Built-in Smart AI';
+    tag.style.color = state.geminiKey ? 'var(--green)' : '';
+  }
+}
+
+async function callGeminiJSON(promptText) {
+  if (!state.geminiKey) return null;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.geminiKey)}`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: promptText }] }],
+      generationConfig: { responseMimeType: 'application/json', temperature: 0.4 },
+    }),
+  });
+  if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
+  const data = await res.json();
+  const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!txt) throw new Error('Empty AI response');
+  return JSON.parse(txt);
+}
+
+function setBtnLoading(id, loading, defaultText) {
+  const btn = document.getElementById(id);
+  if (!btn) return;
+  btn.disabled = loading;
+  btn.textContent = loading ? '✨ Generating with AI...' : defaultText;
+}
+
+// ── 1. AI Full-Day Meal Plan ──
+const AI_MEAL_POOLS = {
+  balanced: [
+    { name: 'Oats, Whey Protein & Banana Bowl', meal: 'Breakfast', cal: 460, prot: 34, carb: 62, fat: 8, fiber: 7, sugar: 14, sodium: 140 },
+    { name: 'Grilled Chicken Breast & Brown Rice', meal: 'Lunch', cal: 540, prot: 46, carb: 58, fat: 11, fiber: 5, sugar: 2, sodium: 320 },
+    { name: 'Greek Yogurt & Roasted Almonds', meal: 'Snack', cal: 280, prot: 18, carb: 14, fat: 16, fiber: 4, sugar: 6, sodium: 65 },
+    { name: 'Salmon, Sweet Potato & Steamed Broccoli', meal: 'Dinner', cal: 560, prot: 38, carb: 48, fat: 22, fiber: 7, sugar: 6, sodium: 280 },
+    { name: 'Boiled Eggs (3) & Whole-Grain Toast', meal: 'Post-Workout', cal: 360, prot: 24, carb: 28, fat: 16, fiber: 4, sugar: 3, sodium: 290 },
+  ],
+  indian: [
+    { name: 'Moong Dal Chilla (3) & Mint Curd', meal: 'Breakfast', cal: 430, prot: 24, carb: 56, fat: 11, fiber: 9, sugar: 4, sodium: 340 },
+    { name: 'Tandoori Chicken / Paneer Tikka & 2 Phulkas', meal: 'Lunch', cal: 560, prot: 42, carb: 54, fat: 17, fiber: 7, sugar: 3, sodium: 420 },
+    { name: 'Roasted Makhana, Whey Shake & Almonds', meal: 'Snack', cal: 290, prot: 26, carb: 22, fat: 10, fiber: 3, sugar: 3, sodium: 120 },
+    { name: 'Egg Bhurji / Soya Chunks Curry & Jeera Rice', meal: 'Dinner', cal: 520, prot: 36, carb: 58, fat: 14, fiber: 6, sugar: 3, sodium: 380 },
+    { name: 'Sprouts Chaat & Buttermilk', meal: 'Post-Workout', cal: 260, prot: 18, carb: 36, fat: 4, fiber: 8, sugar: 5, sodium: 210 },
+  ],
+  vegetarian: [
+    { name: 'Greek Yogurt Parfait with Oats & Chia', meal: 'Breakfast', cal: 440, prot: 28, carb: 54, fat: 12, fiber: 9, sugar: 12, sodium: 110 },
+    { name: 'Paneer Bhurji, Lentil Dal & Brown Rice', meal: 'Lunch', cal: 580, prot: 34, carb: 64, fat: 19, fiber: 10, sugar: 4, sodium: 360 },
+    { name: 'Whey Protein Shake & Peanut Butter Apple', meal: 'Snack', cal: 310, prot: 27, carb: 26, fat: 11, fiber: 5, sugar: 14, sodium: 130 },
+    { name: 'Tofu & Quinoa Stir-Fry with Broccoli', meal: 'Dinner', cal: 490, prot: 32, carb: 52, fat: 16, fiber: 8, sugar: 5, sodium: 310 },
+    { name: 'Cottage Cheese Bowl & Mixed Nuts', meal: 'Post-Workout', cal: 320, prot: 24, carb: 12, fat: 19, fiber: 3, sugar: 4, sodium: 280 },
+  ],
+  keto: [
+    { name: '3-Egg Omelette with Spinach & Avocado', meal: 'Breakfast', cal: 460, prot: 24, carb: 7, fat: 37, fiber: 5, sugar: 2, sodium: 340 },
+    { name: 'Grilled Chicken Thighs & Caesar Salad', meal: 'Lunch', cal: 540, prot: 42, carb: 6, fat: 38, fiber: 3, sugar: 2, sodium: 450 },
+    { name: 'Almonds, Walnuts & Whey Isolate Shake', meal: 'Snack', cal: 320, prot: 28, carb: 5, fat: 21, fiber: 3, sugar: 1, sodium: 95 },
+    { name: 'Pan-Seared Salmon & Buttered Asparagus', meal: 'Dinner', cal: 560, prot: 38, carb: 6, fat: 42, fiber: 4, sugar: 2, sodium: 310 },
+    { name: 'Cottage Cheese & Chia Seeds', meal: 'Post-Workout', cal: 280, prot: 22, carb: 6, fat: 18, fiber: 4, sugar: 2, sodium: 260 },
+  ],
+  vegan: [
+    { name: 'Soy Protein Oats with Banana & Flaxseed', meal: 'Breakfast', cal: 450, prot: 28, carb: 64, fat: 9, fiber: 10, sugar: 13, sodium: 130 },
+    { name: 'Crispy Tofu, Chickpeas & Quinoa Bowl', meal: 'Lunch', cal: 550, prot: 32, carb: 68, fat: 16, fiber: 12, sugar: 4, sodium: 290 },
+    { name: 'Pea Protein Shake & Roasted Almonds', meal: 'Snack', cal: 300, prot: 26, carb: 14, fat: 15, fiber: 4, sugar: 2, sodium: 150 },
+    { name: 'Red Lentil Dal, Spinach & Sweet Potato', meal: 'Dinner', cal: 510, prot: 28, carb: 76, fat: 9, fiber: 14, sugar: 7, sodium: 240 },
+    { name: 'Edamame & Peanut Butter Rice Cakes', meal: 'Post-Workout', cal: 320, prot: 20, carb: 32, fat: 12, fiber: 6, sugar: 3, sodium: 180 },
+  ],
+};
+
+async function aiGenerateMealPlan() {
+  const style = document.getElementById('ai-diet-style')?.value || 'balanced';
+  const count = +(document.getElementById('ai-meal-count')?.value || 4);
+  const t = state.targets || { calories: 2200, protein: 160, carbs: 220, fat: 70 };
+  const goal = state.profile?.goal || 'maintain';
+
+  setBtnLoading('btn-ai-meal-plan', true, '✨ AI Generate Full-Day Meals');
+
+  try {
+    let generated = null;
+    if (state.geminiKey) {
+      const prompt = `Create a ${count}-meal daily ${style} diet plan for ${goal} goal targeting ${t.calories} kcal, ${t.protein}g protein, ${t.carbs}g carbs, ${t.fat}g fat. Return ONLY a JSON array of objects with keys: name, meal (Breakfast/Lunch/Dinner/Snack/Post-Workout), cal, prot, carb, fat, fiber, sugar, sodium.`;
+      const cloud = await callGeminiJSON(prompt);
+      if (Array.isArray(cloud) && cloud.length) generated = cloud;
+    }
+
+    if (!generated) {
+      const pool = (AI_MEAL_POOLS[style] || AI_MEAL_POOLS.balanced).slice(0, count);
+      const baseCal = pool.reduce((s, m) => s + m.cal, 0) || 1;
+      const scale = Math.min(1.65, Math.max(0.65, t.calories / baseCal));
+
+      generated = pool.map(m => ({
+        name:   m.name,
+        meal:   m.meal,
+        cal:    Math.round(m.cal * scale),
+        prot:   +(m.prot * scale).toFixed(1),
+        carb:   +(m.carb * scale).toFixed(1),
+        fat:    +(m.fat * scale).toFixed(1),
+        fiber:  +(m.fiber * scale).toFixed(1),
+        sugar:  +(m.sugar * scale).toFixed(1),
+        sodium: Math.round(m.sodium * scale),
+      }));
+    }
+
+    const d = today();
+    if (!state.foodLog[d]) state.foodLog[d] = [];
+    generated.forEach((item, idx) => {
+      state.foodLog[d].push({
+        id: Date.now() + idx + Math.random(),
+        name: item.name,
+        meal: item.meal || 'Snack',
+        cal: Math.round(+item.cal || 0),
+        prot: +(+item.prot || 0).toFixed(1),
+        carb: +(+item.carb || 0).toFixed(1),
+        fat: +(+item.fat || 0).toFixed(1),
+        fiber: +(+item.fiber || 0).toFixed(1),
+        sugar: +(+item.sugar || 0).toFixed(1),
+        sodium: Math.round(+item.sodium || 0),
+        qty: 1,
+      });
+    });
+
+    save();
+    renderFoodLog();
+    refreshDashboard();
+    showToast(`AI logged ${generated.length} balanced meals for today!`, 'success');
+  } catch (err) {
+    console.error(err);
+    showToast('AI generation failed — check key or try again.', 'error');
+  } finally {
+    setBtnLoading('btn-ai-meal-plan', false, '✨ AI Generate Full-Day Meals');
+  }
+}
+
+// ── 2. AI Natural Language Food Parser ──
+const NLP_FOOD_DICT = [
+  { keys: ['chicken breast','chicken'], name: 'Chicken Breast (100g)', unitG: 100, cal: 165, prot: 31, carb: 0, fat: 3.6, fiber: 0, sugar: 0, sodium: 74 },
+  { keys: ['boiled egg','boiled eggs','eggs','egg'], name: 'Whole Egg', unitG: 50, cal: 78, prot: 6.3, carb: 0.6, fat: 5.3, fiber: 0, sugar: 0.6, sodium: 62 },
+  { keys: ['egg white','egg whites'], name: 'Egg Whites (100g)', unitG: 100, cal: 52, prot: 11, carb: 0.7, fat: 0.2, fiber: 0, sugar: 0.7, sodium: 166 },
+  { keys: ['paneer','cottage cheese'], name: 'Paneer / Cottage Cheese (100g)', unitG: 100, cal: 265, prot: 18, carb: 3.4, fat: 20, fiber: 0, sugar: 2.5, sodium: 35 },
+  { keys: ['brown rice'], name: 'Brown Rice (100g cooked)', unitG: 100, cal: 111, prot: 2.6, carb: 23, fat: 0.9, fiber: 1.8, sugar: 0.4, sodium: 5 },
+  { keys: ['rice','white rice'], name: 'Cooked Rice (150g)', unitG: 150, cal: 195, prot: 4, carb: 42, fat: 0.5, fiber: 0.6, sugar: 0, sodium: 2 },
+  { keys: ['roti','chapati','phulka','rotis'], name: 'Whole Wheat Roti', unitG: 40, cal: 104, prot: 3.4, carb: 20, fat: 1.2, fiber: 2.7, sugar: 0.4, sodium: 120 },
+  { keys: ['dal','lentil','lentils'], name: 'Cooked Lentils / Dal (150g)', unitG: 150, cal: 174, prot: 13.5, carb: 30, fat: 0.6, fiber: 12, sugar: 2.7, sodium: 180 },
+  { keys: ['oats','oatmeal'], name: 'Oats (50g dry)', unitG: 50, cal: 195, prot: 8.5, carb: 33, fat: 3.5, fiber: 5.5, sugar: 0.5, sodium: 1 },
+  { keys: ['whey','protein shake','scoop'], name: 'Whey Protein (1 scoop)', unitG: 30, cal: 120, prot: 24, carb: 3, fat: 2, fiber: 0, sugar: 1.5, sodium: 80 },
+  { keys: ['banana','bananas'], name: 'Banana', unitG: 118, cal: 105, prot: 1.3, carb: 27, fat: 0.4, fiber: 3.1, sugar: 14, sodium: 1 },
+  { keys: ['apple','apples'], name: 'Apple', unitG: 182, cal: 95, prot: 0.5, carb: 25, fat: 0.3, fiber: 4.4, sugar: 19, sodium: 2 },
+  { keys: ['milk'], name: 'Milk (250ml)', unitG: 250, cal: 122, prot: 8, carb: 12, fat: 5, fiber: 0, sugar: 12, sodium: 115 },
+  { keys: ['yogurt','curd','dahi'], name: 'Greek Yogurt / Curd (150g)', unitG: 150, cal: 90, prot: 15, carb: 5.4, fat: 0.6, fiber: 0, sugar: 4.8, sodium: 54 },
+  { keys: ['salmon','fish'], name: 'Salmon (100g)', unitG: 100, cal: 208, prot: 20, carb: 0, fat: 13, fiber: 0, sugar: 0, sodium: 59 },
+  { keys: ['tuna'], name: 'Tuna (100g)', unitG: 100, cal: 109, prot: 25, carb: 0, fat: 1, fiber: 0, sugar: 0, sodium: 300 },
+  { keys: ['beef','steak'], name: 'Lean Beef (100g)', unitG: 100, cal: 215, prot: 26, carb: 0, fat: 12, fiber: 0, sugar: 0, sodium: 72 },
+  { keys: ['tofu'], name: 'Tofu (100g)', unitG: 100, cal: 76, prot: 8, carb: 1.9, fat: 4.8, fiber: 0.3, sugar: 0.5, sodium: 7 },
+  { keys: ['peanut butter'], name: 'Peanut Butter (2 tbsp)', unitG: 32, cal: 190, prot: 8, carb: 6, fat: 16, fiber: 2, sugar: 3, sodium: 136 },
+  { keys: ['almonds','nuts'], name: 'Almonds (30g)', unitG: 30, cal: 174, prot: 6, carb: 6, fat: 15, fiber: 3.5, sugar: 1.4, sodium: 1 },
+  { keys: ['bread','toast'], name: 'Whole Grain Bread (1 slice)', unitG: 35, cal: 85, prot: 4, carb: 15, fat: 1.2, fiber: 2.5, sugar: 1.5, sodium: 140 },
+  { keys: ['sweet potato'], name: 'Sweet Potato (150g)', unitG: 150, cal: 129, prot: 2.4, carb: 30, fat: 0.2, fiber: 4.5, sugar: 6.3, sodium: 82 },
+  { keys: ['broccoli'], name: 'Broccoli (100g)', unitG: 100, cal: 34, prot: 2.8, carb: 7, fat: 0.4, fiber: 2.6, sugar: 1.7, sodium: 33 },
+  { keys: ['avocado'], name: 'Avocado (half)', unitG: 75, cal: 120, prot: 1.5, carb: 6, fat: 11, fiber: 5, sugar: 0.4, sodium: 5 },
+];
+
+function inferMealSlot() {
+  const hr = new Date().getHours();
+  if (hr < 11) return 'Breakfast';
+  if (hr < 16) return 'Lunch';
+  if (hr < 19) return 'Snack';
+  return 'Dinner';
+}
+
+async function aiParseFoodPrompt() {
+  const input = document.getElementById('ai-food-prompt');
+  const text = (input?.value || '').trim();
+  if (!text) {
+    showToast('Describe what you ate first (e.g. "3 eggs and 150g chicken")', 'error');
+    return;
+  }
+
+  setBtnLoading('btn-ai-food-parse', true, '✨ AI Log');
+  const defaultMeal = inferMealSlot();
+
+  try {
+    let items = null;
+    if (state.geminiKey) {
+      const prompt = `Parse this food description into nutrition entries: "${text}". Default meal slot: "${defaultMeal}". Return ONLY a JSON array of objects with keys: name, meal, cal, prot, carb, fat, fiber, sugar, sodium.`;
+      const cloud = await callGeminiJSON(prompt);
+      if (Array.isArray(cloud) && cloud.length) items = cloud;
+    }
+
+    if (!items) {
+      const segments = text.toLowerCase().split(/,|and|\+|&/).map(s => s.trim()).filter(Boolean);
+      items = [];
+      for (const seg of segments) {
+        const match = NLP_FOOD_DICT.find(f => f.keys.some(k => seg.includes(k)));
+        if (match) {
+          const gramMatch = seg.match(/(\d+(?:\.\d+)?)\s*(g|gm|grams|ml)\b/);
+          const countMatch = seg.match(/\b(\d+(?:\.\d+)?)\b/);
+          let mult = 1;
+          if (gramMatch) mult = parseFloat(gramMatch[1]) / match.unitG;
+          else if (countMatch) mult = Math.min(20, parseFloat(countMatch[1]));
+
+          items.push({
+            name: gramMatch ? `${match.name.split('(')[0].trim()} (${gramMatch[1]}${gramMatch[2]})` : (mult !== 1 ? `${match.name} ×${mult}` : match.name),
+            meal: defaultMeal,
+            cal: Math.round(match.cal * mult),
+            prot: +(match.prot * mult).toFixed(1),
+            carb: +(match.carb * mult).toFixed(1),
+            fat: +(match.fat * mult).toFixed(1),
+            fiber: +(match.fiber * mult).toFixed(1),
+            sugar: +(match.sugar * mult).toFixed(1),
+            sodium: Math.round(match.sodium * mult),
+          });
+        }
+      }
+      if (!items.length) {
+        // Fallback smart estimate if unknown food phrase
+        items.push({ name: text, meal: defaultMeal, cal: 320, prot: 18, carb: 34, fat: 11, fiber: 3, sugar: 4, sodium: 220 });
+      }
+    }
+
+    const d = today();
+    if (!state.foodLog[d]) state.foodLog[d] = [];
+    items.forEach((it, idx) => {
+      state.foodLog[d].push({
+        id: Date.now() + idx + Math.random(),
+        name: it.name,
+        meal: it.meal || defaultMeal,
+        cal: Math.round(+it.cal || 0),
+        prot: +(+it.prot || 0).toFixed(1),
+        carb: +(+it.carb || 0).toFixed(1),
+        fat: +(+it.fat || 0).toFixed(1),
+        fiber: +(+it.fiber || 0).toFixed(1),
+        sugar: +(+it.sugar || 0).toFixed(1),
+        sodium: Math.round(+it.sodium || 0),
+        qty: 1,
+      });
+    });
+
+    save();
+    input.value = '';
+    renderFoodLog();
+    refreshDashboard();
+    showToast(`AI logged ${items.length} food item${items.length > 1 ? 's' : ''}!`, 'success');
+  } catch (err) {
+    console.error(err);
+    showToast('Could not parse food — try simpler phrasing.', 'error');
+  } finally {
+    setBtnLoading('btn-ai-food-parse', false, '✨ AI Log');
+  }
+}
+
+function clearTodayFood() {
+  state.foodLog[today()] = [];
+  save();
+  renderFoodLog();
+  refreshDashboard();
+  showToast("Cleared today's food log", 'info');
+}
+
+// ── 3. AI Workout Generator ──
+const AI_WORKOUT_SPLITS = {
+  push: [
+    { name: 'Barbell Bench Press', cat: 'Chest', bwMult: 0.8, sets: 4, reps: 8, dur: 12 },
+    { name: 'Incline Dumbbell Press', cat: 'Chest', bwMult: 0.5, sets: 3, reps: 10, dur: 10 },
+    { name: 'Overhead Press', cat: 'Shoulders', bwMult: 0.5, sets: 4, reps: 8, dur: 10 },
+    { name: 'Lateral Raise', cat: 'Shoulders', bwMult: 0.14, sets: 3, reps: 15, dur: 8 },
+    { name: 'Tricep Pushdown / Extension', cat: 'Arms', bwMult: 0.35, sets: 3, reps: 12, dur: 8 },
+  ],
+  pull: [
+    { name: 'Pull-Ups / Lat Pulldown', cat: 'Back', bwMult: 0.75, sets: 4, reps: 10, dur: 12 },
+    { name: 'Barbell Bent-Over Row', cat: 'Back', bwMult: 0.75, sets: 4, reps: 8, dur: 12 },
+    { name: 'Seated Cable Row', cat: 'Back', bwMult: 0.65, sets: 3, reps: 12, dur: 9 },
+    { name: 'Face Pull', cat: 'Shoulders', bwMult: 0.25, sets: 3, reps: 15, dur: 7 },
+    { name: 'Dumbbell Bicep Curl', cat: 'Arms', bwMult: 0.22, sets: 3, reps: 12, dur: 8 },
+  ],
+  legs: [
+    { name: 'Barbell Back Squat', cat: 'Legs', bwMult: 1.05, sets: 4, reps: 8, dur: 14 },
+    { name: 'Romanian Deadlift', cat: 'Legs', bwMult: 0.9, sets: 4, reps: 10, dur: 12 },
+    { name: 'Leg Press', cat: 'Legs', bwMult: 1.6, sets: 3, reps: 12, dur: 10 },
+    { name: 'Seated Leg Curl', cat: 'Legs', bwMult: 0.55, sets: 3, reps: 12, dur: 8 },
+    { name: 'Standing Calf Raise', cat: 'Legs', bwMult: 0.7, sets: 4, reps: 15, dur: 7 },
+  ],
+  full: [
+    { name: 'Barbell Squat', cat: 'Legs', bwMult: 0.95, sets: 4, reps: 8, dur: 12 },
+    { name: 'Bench Press', cat: 'Chest', bwMult: 0.75, sets: 4, reps: 8, dur: 12 },
+    { name: 'Barbell Row', cat: 'Back', bwMult: 0.7, sets: 3, reps: 10, dur: 10 },
+    { name: 'Overhead Press', cat: 'Shoulders', bwMult: 0.45, sets: 3, reps: 10, dur: 9 },
+    { name: 'Plank', cat: 'Core', bwMult: 0, sets: 3, reps: 60, dur: 6 },
+  ],
+  hiit: [
+    { name: 'Treadmill / Outdoor Sprint Intervals', cat: 'Cardio', bwMult: 0, sets: 1, reps: 1, dur: 18 },
+    { name: 'Burpees', cat: 'Cardio', bwMult: 0, sets: 4, reps: 15, dur: 8 },
+    { name: 'Kettlebell Swing', cat: 'Full Body', bwMult: 0.25, sets: 4, reps: 20, dur: 8 },
+    { name: 'Jump Rope', cat: 'Cardio', bwMult: 0, sets: 4, reps: 60, dur: 8 },
+    { name: 'Mountain Climbers', cat: 'Core', bwMult: 0, sets: 3, reps: 30, dur: 6 },
+  ],
+  core: [
+    { name: 'Hanging Leg Raise', cat: 'Core', bwMult: 0, sets: 4, reps: 12, dur: 8 },
+    { name: 'Cable Crunches', cat: 'Core', bwMult: 0.35, sets: 4, reps: 15, dur: 8 },
+    { name: 'Russian Twist', cat: 'Core', bwMult: 0.12, sets: 3, reps: 20, dur: 7 },
+    { name: 'Forearm Plank (sec)', cat: 'Core', bwMult: 0, sets: 3, reps: 60, dur: 6 },
+  ],
+};
+
+async function aiGenerateWorkout() {
+  let focus = document.getElementById('ai-workout-focus')?.value || 'auto';
+  const level = document.getElementById('ai-workout-level')?.value || 'intermediate';
+  const goal  = state.profile?.goal || 'maintain';
+  const bw    = state.profile?.weight || 72;
+
+  if (focus === 'auto') {
+    const dayCycle = ['push', 'pull', 'legs', 'hiit', 'push', 'pull', 'core'];
+    focus = goal === 'cut' && new Date().getDay() % 2 === 1 ? 'hiit' : dayCycle[new Date().getDay()];
+  }
+
+  setBtnLoading('btn-ai-workout', true, '✨ AI Generate Today\'s Workout');
+
+  try {
+    let generated = null;
+    if (state.geminiKey) {
+      const prompt = `Create a ${level} ${focus} workout for a ${bw}kg athlete with goal "${goal}". Return ONLY a JSON array of 5-6 exercises with keys: name, cat (Chest/Back/Shoulders/Arms/Legs/Core/Cardio/Full Body), sets, reps, weight (in kg, 0 for bodyweight), duration (minutes), calories (estimated kcal), notes.`;
+      const cloud = await callGeminiJSON(prompt);
+      if (Array.isArray(cloud) && cloud.length) generated = cloud;
+    }
+
+    if (!generated) {
+      const lvlMult = level === 'beginner' ? 0.72 : (level === 'advanced' ? 1.22 : 1.0);
+      const setAdj  = level === 'beginner' ? -1 : (level === 'advanced' ? 1 : 0);
+      const repAdj  = goal === 'cut' ? 2 : (goal === 'bulk' ? -1 : 0);
+
+      const template = AI_WORKOUT_SPLITS[focus] || AI_WORKOUT_SPLITS.full;
+      generated = template.map(ex => {
+        const weightKg = ex.bwMult ? Math.round((bw * ex.bwMult * lvlMult) / 2.5) * 2.5 : 0;
+        const sets = Math.max(2, ex.sets + setAdj);
+        const reps = Math.max(5, ex.reps + repAdj);
+        return {
+          name: ex.name,
+          cat: ex.cat,
+          sets,
+          reps,
+          weight: weightKg,
+          duration: ex.dur,
+          calories: estimateCalBurned(ex.name.includes('Sprint') ? 'Running' : ex.name, ex.dur),
+          notes: `AI ${level} · ${goal}`,
+        };
+      });
+    }
+
+    const d = today();
+    if (!state.workoutLog[d]) state.workoutLog[d] = [];
+    generated.forEach((ex, idx) => {
+      state.workoutLog[d].push({
+        id: Date.now() + idx + Math.random(),
+        name: ex.name,
+        cat: ex.cat || getCat(ex.name),
+        sets: +ex.sets || 3,
+        reps: +ex.reps || 10,
+        weight: +ex.weight || 0,
+        duration: +ex.duration || 10,
+        calories: +ex.calories || estimateCalBurned(ex.name, +ex.duration || 10),
+        notes: ex.notes || 'AI Generated',
+      });
+    });
+
+    save();
+    renderWorkoutLog();
+    refreshDashboard();
+    showToast(`AI built your ${focus.toUpperCase()} workout (${generated.length} exercises)!`, 'success');
+  } catch (err) {
+    console.error(err);
+    showToast('AI workout generation failed.', 'error');
+  } finally {
+    setBtnLoading('btn-ai-workout', false, '✨ AI Generate Today\'s Workout');
+  }
+}
+
+// ── 4. AI Natural Language Workout Parser ──
+async function aiParseWorkoutPrompt() {
+  const input = document.getElementById('ai-workout-prompt');
+  const text = (input?.value || '').trim();
+  if (!text) {
+    showToast('Describe your workout first (e.g. "bench press 4x8 60kg, 20 min run")', 'error');
+    return;
+  }
+
+  setBtnLoading('btn-ai-workout-parse', true, '✨ AI Log');
+
+  try {
+    let items = null;
+    if (state.geminiKey) {
+      const prompt = `Parse this workout description into exercises: "${text}". Return ONLY a JSON array of objects with keys: name, cat (Chest/Back/Shoulders/Arms/Legs/Core/Cardio/Full Body), sets, reps, weight (in kg, 0 if none), duration (minutes), calories, notes.`;
+      const cloud = await callGeminiJSON(prompt);
+      if (Array.isArray(cloud) && cloud.length) items = cloud;
+    }
+
+    if (!items) {
+      const segments = text.split(/,|and|\+|&/i).map(s => s.trim()).filter(Boolean);
+      items = segments.map(seg => {
+        const srMatch = seg.match(/(\d+)\s*[x×]\s*(\d+)/i);
+        const wMatch  = seg.match(/(\d+(?:\.\d+)?)\s*(kg|lbs|lb)\b/i);
+        const mMatch  = seg.match(/(\d+)\s*(min|mins|minutes|m)\b/i);
+
+        let cleanName = seg
+          .replace(/(\d+)\s*[x×]\s*(\d+)/ig, '')
+          .replace(/(\d+(?:\.\d+)?)\s*(kg|lbs|lb)\b/ig, '')
+          .replace(/(\d+)\s*(min|mins|minutes|m)\b/ig, '')
+          .trim() || seg;
+        cleanName = cleanName.replace(/\b\w/g, c => c.toUpperCase());
+
+        const sets = srMatch ? +srMatch[1] : 3;
+        const reps = srMatch ? +srMatch[2] : 10;
+        let weightKg = 0;
+        if (wMatch) {
+          const val = parseFloat(wMatch[1]);
+          weightKg = wMatch[2].toLowerCase().startsWith('lb') ? +(val / KG_TO_LBS).toFixed(1) : val;
+        }
+        const duration = mMatch ? +mMatch[1] : Math.max(5, sets * 3);
+        const isCardio = /run|jog|cycl|bike|rope|swim|walk|hiit|cardio/i.test(cleanName);
+
+        return {
+          name: cleanName,
+          cat: getCat(cleanName),
+          sets: isCardio && !srMatch ? 1 : sets,
+          reps: isCardio && !srMatch ? 1 : reps,
+          weight: weightKg,
+          duration,
+          calories: estimateCalBurned(isCardio ? 'Running' : cleanName, duration),
+          notes: 'AI Quick Log',
+        };
+      });
+    }
+
+    const d = today();
+    if (!state.workoutLog[d]) state.workoutLog[d] = [];
+    items.forEach((ex, idx) => {
+      state.workoutLog[d].push({
+        id: Date.now() + idx + Math.random(),
+        name: ex.name,
+        cat: ex.cat || getCat(ex.name),
+        sets: +ex.sets || 3,
+        reps: +ex.reps || 10,
+        weight: +ex.weight || 0,
+        duration: +ex.duration || 10,
+        calories: +ex.calories || estimateCalBurned(ex.name, +ex.duration || 10),
+        notes: ex.notes || '',
+      });
+    });
+
+    save();
+    input.value = '';
+    renderWorkoutLog();
+    refreshDashboard();
+    showToast(`AI logged ${items.length} exercise${items.length > 1 ? 's' : ''}!`, 'success');
+  } catch (err) {
+    console.error(err);
+    showToast('Could not parse workout.', 'error');
+  } finally {
+    setBtnLoading('btn-ai-workout-parse', false, '✨ AI Log');
+  }
+}
+
+function clearTodayWorkout() {
+  state.workoutLog[today()] = [];
+  save();
+  renderWorkoutLog();
+  refreshDashboard();
+  showToast("Cleared today's workout log", 'info');
+}
+
+window.navigate              = navigate;
+window.setUnits              = setUnits;
+window.addWater              = addWater;
+window.logWeight             = logWeight;
+window.saveMeasurements      = saveMeasurements;
+window.removeFood            = removeFood;
+window.removeWorkout         = removeWorkout;
+window.exportData            = exportData;
+window.importData            = importData;
+window.saveGeminiKey         = saveGeminiKey;
+window.aiGenerateMealPlan    = aiGenerateMealPlan;
+window.aiParseFoodPrompt     = aiParseFoodPrompt;
+window.clearTodayFood        = clearTodayFood;
+window.aiGenerateWorkout     = aiGenerateWorkout;
+window.aiParseWorkoutPrompt  = aiParseWorkoutPrompt;
+window.clearTodayWorkout     = clearTodayWorkout;
 
 document.addEventListener('DOMContentLoaded', init);

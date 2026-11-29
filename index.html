@@ -279,6 +279,18 @@
             </label>
           </div>
         </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>✨ Gemini Cloud AI (Optional)</h3>
+            <span class="card-tag" id="ai-mode-tag">Built-in Smart AI</span>
+          </div>
+          <p class="muted-note">Muscle Tracker includes a built-in Smart AI that works offline. Optionally add a free Google Gemini API key for unlimited custom meals &amp; workouts.</p>
+          <div class="inline-form" style="margin-top:.75rem">
+            <input type="password" id="gemini-key-input" placeholder="Paste Gemini API key (optional)" />
+            <button type="button" class="btn-outline" onclick="saveGeminiKey()">Save Key</button>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -286,64 +298,106 @@
   <!-- ══════════ PAGE: NUTRITION ══════════ -->
   <section class="page" id="page-nutrition">
     <div class="two-col">
-      <div class="card">
-        <h3>Log Food &amp; Macros</h3>
-        <form id="food-form" class="form-grid">
-          <label class="full">Food Name
-            <input type="text" id="f-name" placeholder="Search or type food (e.g. Chicken Breast)" list="food-suggestions" required />
-            <datalist id="food-suggestions"></datalist>
-          </label>
-          <label>Calories (kcal)
-            <input type="number" id="f-cal" placeholder="165" min="0" required />
-          </label>
-          <label>Protein (g)
-            <input type="number" id="f-prot" placeholder="31" min="0" step="0.1" />
-          </label>
-          <label>Carbs (g)
-            <input type="number" id="f-carb" placeholder="0" min="0" step="0.1" />
-          </label>
-          <label>Fat (g)
-            <input type="number" id="f-fat" placeholder="3.6" min="0" step="0.1" />
-          </label>
-          <label>Fiber (g)
-            <input type="number" id="f-fiber" placeholder="0" min="0" step="0.1" />
-          </label>
-          <label>Sugar (g)
-            <input type="number" id="f-sugar" placeholder="0" min="0" step="0.1" />
-          </label>
-          <label>Sodium (mg)
-            <input type="number" id="f-sodium" placeholder="74" min="0" />
-          </label>
-          <label>Meal Slot
-            <select id="f-meal">
-              <option>Breakfast</option>
-              <option>Lunch</option>
-              <option>Dinner</option>
-              <option>Snack</option>
-              <option>Pre-Workout</option>
-              <option>Post-Workout</option>
-            </select>
-          </label>
-          <label>Servings
-            <input type="number" id="f-qty" placeholder="1" min="0.1" step="0.1" value="1" />
-          </label>
-          <button type="submit" class="btn full">+ Add to Today's Log</button>
-        </form>
+      <div class="stack-col">
+        <div class="card ai-card">
+          <div class="card-head">
+            <h3>✨ AI Meal Plan Generator</h3>
+            <span class="card-tag ai-tag">Zero Manual Input</span>
+          </div>
+          <p class="muted-note">Automatically builds &amp; logs a full day of meals matched to your exact calorie, protein, carb, and fat targets.</p>
 
-        <div class="quick-section">
-          <h4>Quick Fill Presets</h4>
-          <div class="quick-foods" id="quick-foods"></div>
+          <div class="form-grid" style="margin-top:.85rem">
+            <label>Diet Preference
+              <select id="ai-diet-style">
+                <option value="balanced">🥩 High-Protein Balanced</option>
+                <option value="indian">🍛 Indian High-Protein</option>
+                <option value="vegetarian">🥗 Vegetarian High-Protein</option>
+                <option value="keto">🥑 Low-Carb / Keto</option>
+                <option value="vegan">🌱 Plant-Based / Vegan</option>
+              </select>
+            </label>
+            <label>Meal Count
+              <select id="ai-meal-count">
+                <option value="3">3 Meals</option>
+                <option value="4" selected>4 Meals (+ Snack)</option>
+                <option value="5">5 Meals (Bodybuilder)</option>
+              </select>
+            </label>
+            <button type="button" class="btn full" id="btn-ai-meal-plan" onclick="aiGenerateMealPlan()">
+              ✨ AI Generate Full-Day Meals
+            </button>
+          </div>
+
+          <div class="quick-section">
+            <h4>💬 Or Describe What You Ate (AI Auto-Log)</h4>
+            <div class="ai-prompt-box">
+              <input type="text" id="ai-food-prompt" placeholder="e.g. 3 boiled eggs, 200g chicken breast, 1 cup rice and banana" />
+              <button type="button" class="btn" id="btn-ai-food-parse" onclick="aiParseFoodPrompt()">✨ AI Log</button>
+            </div>
+          </div>
+
+          <details class="manual-details">
+            <summary>Manual Food Entry (Optional)</summary>
+            <form id="food-form" class="form-grid" style="margin-top:.85rem">
+              <label class="full">Food Name
+                <input type="text" id="f-name" placeholder="Search or type food" list="food-suggestions" required />
+                <datalist id="food-suggestions"></datalist>
+              </label>
+              <label>Calories (kcal)
+                <input type="number" id="f-cal" placeholder="165" min="0" required />
+              </label>
+              <label>Protein (g)
+                <input type="number" id="f-prot" placeholder="31" min="0" step="0.1" />
+              </label>
+              <label>Carbs (g)
+                <input type="number" id="f-carb" placeholder="0" min="0" step="0.1" />
+              </label>
+              <label>Fat (g)
+                <input type="number" id="f-fat" placeholder="3.6" min="0" step="0.1" />
+              </label>
+              <label>Fiber (g)
+                <input type="number" id="f-fiber" placeholder="0" min="0" step="0.1" />
+              </label>
+              <label>Sugar (g)
+                <input type="number" id="f-sugar" placeholder="0" min="0" step="0.1" />
+              </label>
+              <label>Sodium (mg)
+                <input type="number" id="f-sodium" placeholder="74" min="0" />
+              </label>
+              <label>Meal Slot
+                <select id="f-meal">
+                  <option>Breakfast</option>
+                  <option>Lunch</option>
+                  <option>Dinner</option>
+                  <option>Snack</option>
+                  <option>Pre-Workout</option>
+                  <option>Post-Workout</option>
+                </select>
+              </label>
+              <label>Servings
+                <input type="number" id="f-qty" placeholder="1" min="0.1" step="0.1" value="1" />
+              </label>
+              <button type="submit" class="btn full">+ Add Manually</button>
+            </form>
+            <div class="quick-section">
+              <h4>Quick Fill Presets</h4>
+              <div class="quick-foods" id="quick-foods"></div>
+            </div>
+          </details>
         </div>
       </div>
 
       <div class="card">
         <div class="card-head">
           <h3>Today's Intake</h3>
-          <span class="card-tag" id="food-count-tag">0 items</span>
+          <div style="display:flex;gap:.45rem;align-items:center">
+            <span class="card-tag" id="food-count-tag">0 items</span>
+            <button type="button" class="btn-ghost" onclick="clearTodayFood()">Clear</button>
+          </div>
         </div>
         <div class="macro-progress-wrap" id="macro-bars"></div>
         <div id="food-log-list">
-          <p class="empty-state">No food logged yet today.</p>
+          <p class="empty-state">Tap "✨ AI Generate Full-Day Meals" to auto-fill today's nutrition.</p>
         </div>
         <div class="log-totals" id="log-totals"></div>
       </div>
@@ -353,59 +407,103 @@
   <!-- ══════════ PAGE: WORKOUTS ══════════ -->
   <section class="page" id="page-workout">
     <div class="two-col">
-      <div class="card">
-        <h3>Log Exercise</h3>
-        <form id="workout-form" class="form-grid">
-          <label class="full">Exercise Name
-            <input type="text" id="w-name" placeholder="e.g. Bench Press" list="exercise-list" required />
-            <datalist id="exercise-list"></datalist>
-          </label>
-          <label>Muscle Group
-            <select id="w-cat">
-              <option>Chest</option>
-              <option>Back</option>
-              <option>Shoulders</option>
-              <option>Arms</option>
-              <option>Legs</option>
-              <option>Core</option>
-              <option>Cardio</option>
-              <option>Full Body</option>
-            </select>
-          </label>
-          <label>Sets
-            <input type="number" id="w-sets" placeholder="3" min="1" max="30" />
-          </label>
-          <label>Reps
-            <input type="number" id="w-reps" placeholder="10" min="1" max="200" />
-          </label>
-          <label id="lbl-w-weight">Weight (kg)
-            <input type="number" id="w-weight" placeholder="60" min="0" step="0.5" />
-          </label>
-          <label>Duration (min)
-            <input type="number" id="w-duration" placeholder="15" min="1" />
-          </label>
-          <label>Calories Burned
-            <input type="number" id="w-calories" placeholder="Auto-estimated" min="0" />
-          </label>
-          <label class="full">Notes
-            <input type="text" id="w-notes" placeholder="e.g. RPE 8, felt strong" />
-          </label>
-          <button type="submit" class="btn full">+ Log Exercise</button>
-        </form>
+      <div class="stack-col">
+        <div class="card ai-card">
+          <div class="card-head">
+            <h3>✨ AI Workout Coach</h3>
+            <span class="card-tag ai-tag">Zero Manual Input</span>
+          </div>
+          <p class="muted-note">Generates a personalized workout with sets, reps, weights scaled to your body, and calories burned.</p>
 
-        <div class="quick-section">
-          <h4>One-Tap Workout Splits</h4>
-          <div class="template-buttons" id="workout-templates"></div>
+          <div class="form-grid" style="margin-top:.85rem">
+            <label>Training Focus
+              <select id="ai-workout-focus">
+                <option value="auto">🤖 Auto-Pick (Smart Goal Split)</option>
+                <option value="push">💪 Push (Chest, Shoulders, Triceps)</option>
+                <option value="pull">🏋️ Pull (Back, Biceps, Rear Delts)</option>
+                <option value="legs">🦵 Legs &amp; Glutes</option>
+                <option value="full">⚡ Full Body Hypertrophy</option>
+                <option value="hiit">🔥 Fat-Burn HIIT &amp; Cardio</option>
+                <option value="core">🧱 Core &amp; Abs</option>
+              </select>
+            </label>
+            <label>Experience Level
+              <select id="ai-workout-level">
+                <option value="beginner">Beginner</option>
+                <option value="intermediate" selected>Intermediate</option>
+                <option value="advanced">Advanced</option>
+              </select>
+            </label>
+            <button type="button" class="btn full" id="btn-ai-workout" onclick="aiGenerateWorkout()">
+              ✨ AI Generate Today's Workout
+            </button>
+          </div>
+
+          <div class="quick-section">
+            <h4>💬 Or Describe Your Workout (AI Auto-Log)</h4>
+            <div class="ai-prompt-box">
+              <input type="text" id="ai-workout-prompt" placeholder="e.g. bench press 4x8 60kg, pull-ups 3x10, 20 min running" />
+              <button type="button" class="btn" id="btn-ai-workout-parse" onclick="aiParseWorkoutPrompt()">✨ AI Log</button>
+            </div>
+          </div>
+
+          <details class="manual-details">
+            <summary>Manual Exercise Entry (Optional)</summary>
+            <form id="workout-form" class="form-grid" style="margin-top:.85rem">
+              <label class="full">Exercise Name
+                <input type="text" id="w-name" placeholder="e.g. Bench Press" list="exercise-list" required />
+                <datalist id="exercise-list"></datalist>
+              </label>
+              <label>Muscle Group
+                <select id="w-cat">
+                  <option>Chest</option>
+                  <option>Back</option>
+                  <option>Shoulders</option>
+                  <option>Arms</option>
+                  <option>Legs</option>
+                  <option>Core</option>
+                  <option>Cardio</option>
+                  <option>Full Body</option>
+                </select>
+              </label>
+              <label>Sets
+                <input type="number" id="w-sets" placeholder="3" min="1" max="30" />
+              </label>
+              <label>Reps
+                <input type="number" id="w-reps" placeholder="10" min="1" max="200" />
+              </label>
+              <label id="lbl-w-weight">Weight (kg)
+                <input type="number" id="w-weight" placeholder="60" min="0" step="0.5" />
+              </label>
+              <label>Duration (min)
+                <input type="number" id="w-duration" placeholder="15" min="1" />
+              </label>
+              <label>Calories Burned
+                <input type="number" id="w-calories" placeholder="Auto-estimated" min="0" />
+              </label>
+              <label class="full">Notes
+                <input type="text" id="w-notes" placeholder="e.g. RPE 8, felt strong" />
+              </label>
+              <button type="submit" class="btn full">+ Log Manually</button>
+            </form>
+            <div class="quick-section">
+              <h4>One-Tap Workout Splits</h4>
+              <div class="template-buttons" id="workout-templates"></div>
+            </div>
+          </details>
         </div>
       </div>
 
       <div class="card">
         <div class="card-head">
           <h3>Today's Session</h3>
-          <span class="card-tag" id="workout-count-tag">0 exercises</span>
+          <div style="display:flex;gap:.45rem;align-items:center">
+            <span class="card-tag" id="workout-count-tag">0 exercises</span>
+            <button type="button" class="btn-ghost" onclick="clearTodayWorkout()">Clear</button>
+          </div>
         </div>
         <div id="workout-log-list">
-          <p class="empty-state">No exercises logged today.</p>
+          <p class="empty-state">Tap "✨ AI Generate Today's Workout" to build your session.</p>
         </div>
         <div class="workout-summary" id="workout-summary"></div>
       </div>

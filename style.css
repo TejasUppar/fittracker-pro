@@ -701,3 +701,69 @@ body {
 @media (max-width: 480px) {
   .form-grid { grid-template-columns: 1fr; }
 }
+
+/* ── AI Assistant Cards & Controls ── */
+.ai-card {
+  background: linear-gradient(160deg, rgba(124, 111, 255, .08), rgba(17, 20, 29, .95) 45%);
+  border-color: rgba(124, 111, 255, .28);
+}
+.ai-tag {
+  background: rgba(124, 111, 255, .18);
+  color: #b4abff;
+  border-color: rgba(124, 111, 255, .35);
+}
+.ai-prompt-box {
+  display: flex;
+  gap: .55rem;
+  align-items: center;
+}
+.ai-prompt-box input {
+  flex: 1;
+  background: var(--bg3);
+  border: 1px solid var(--border-hi);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  padding: .65rem .85rem;
+  font-size: .88rem;
+  font-family: inherit;
+  outline: none;
+  transition: border-color .2s, box-shadow .2s;
+}
+.ai-prompt-box input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+.ai-prompt-box .btn {
+  white-space: nowrap;
+  padding: .65rem 1.05rem;
+}
+
+.manual-details {
+  margin-top: 1.15rem;
+  padding-top: .9rem;
+  border-top: 1px solid var(--border);
+}
+.manual-details summary {
+  font-size: .8rem;
+  font-weight: 600;
+  color: var(--text2);
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.manual-details summary::after {
+  content: '▾';
+  font-size: .9rem;
+  transition: transform .2s;
+}
+.manual-details[open] summary::after {
+  transform: rotate(180deg);
+}
+.manual-details summary:hover { color: var(--text); }
+
+@media (max-width: 520px) {
+  .ai-prompt-box { flex-direction: column; align-items: stretch; }
+}
