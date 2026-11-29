@@ -1,6 +1,7 @@
 # 💪 Muscle Tracker
 
 A complete **Muscle Gain & Fat Loss Tracker** – runs entirely in your browser, no server needed.
+(https://tejasuppar.github.io/fittracker-pro/)
 
 ## 🚀 Launch
 Double-click `index.html` to open in your browser.
