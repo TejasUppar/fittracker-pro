@@ -5,6 +5,16 @@
    ============================================================ */
 
 const KEY = 'fittracker_v3';
+let currentUser = null;
+let fbAuth = null;
+let fbDb = null;
+let phoneConfirmation = null;
+let recaptchaVerifier = null;
+
+function storageKey() {
+  return currentUser ? `${KEY}_${currentUser.uid}` : KEY;
+}
+
 let state = {
   units: 'metric',   // 'metric' (kg/cm) | 'imperial' (lbs/in)
   profile: null,
@@ -16,10 +26,15 @@ let state = {
   measurements: [],  // [{ date, chest, waist, ... }]
 };
 
-function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+function save() {
+  localStorage.setItem(storageKey(), JSON.stringify(state));
+  if (fbDb && currentUser) {
+    fbDb.collection('users').doc(currentUser.uid).set(state, { merge: true }).catch(() => {});
+  }
+}
 function load() {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(storageKey());
     if (raw) {
       const parsed = JSON.parse(raw);
       state = { ...state, ...parsed };
@@ -1534,6 +1549,248 @@ function clearTodayWorkout() {
   showToast("Cleared today's workout log", 'info');
 }
 
+// ─── Firebase Authentication (Google / Phone OTP / Verified Email) ──
+const FB_CFG_KEY = 'mt_firebase_config';
+
+function getFirebaseConfig() {
+  try {
+    const raw = localStorage.getItem(FB_CFG_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+
+function initFirebaseAuth() {
+  const cfg = getFirebaseConfig();
+  const summaryEl = document.getElementById('firebase-status-summary');
+  const inp = document.getElementById('firebase-config-input');
+
+  if (!cfg || !cfg.apiKey || typeof firebase === 'undefined') {
+    if (summaryEl) summaryEl.textContent = '⚙️ Connect Firebase Project (Required Once)';
+    return;
+  }
+
+  try {
+    if (!firebase.apps.length) firebase.initializeApp(cfg);
+    fbAuth = firebase.auth();
+    try { fbDb = firebase.firestore(); } catch {}
+
+    if (inp) inp.value = JSON.stringify(cfg, null, 2);
+    if (summaryEl) summaryEl.textContent = '✅ Firebase Connected (' + (cfg.projectId || 'Ready') + ')';
+
+    fbAuth.onAuthStateChanged(async user => {
+      if (user) {
+        const isEmailPass = user.providerData?.some(p => p.providerId === 'password');
+        if (isEmailPass && !user.emailVerified) {
+          showToast('Please verify your email via the link sent to your inbox before signing in.', 'error');
+          await fbAuth.signOut();
+          return;
+        }
+        currentUser = user;
+        load();
+        if (fbDb) {
+          try {
+            const doc = await fbDb.collection('users').doc(user.uid).get();
+            if (doc.exists) {
+              state = { ...state, ...doc.data() };
+              localStorage.setItem(storageKey(), JSON.stringify(state));
+            }
+          } catch {}
+        }
+        renderAuthTopbar(user);
+        applyUnitLabels();
+        restoreProfileInputs();
+        renderTargets();
+        renderBodyAnalysis();
+        renderFoodLog();
+        renderWorkoutLog();
+        refreshDashboard();
+        updateGreeting();
+        closeAuthModal();
+      } else {
+        currentUser = null;
+        renderAuthTopbar(null);
+      }
+    });
+  } catch (err) {
+    console.error('Firebase init error:', err);
+    showToast('Invalid Firebase config. Please check JSON.', 'error');
+  }
+}
+
+function saveFirebaseConfig() {
+  const raw = (document.getElementById('firebase-config-input')?.value || '').trim();
+  try {
+    const cfg = JSON.parse(raw);
+    if (!cfg.apiKey || !cfg.authDomain) throw new Error('Missing apiKey or authDomain');
+    localStorage.setItem(FB_CFG_KEY, JSON.stringify(cfg));
+    showToast('Firebase connected! You can now sign in.', 'success');
+    initFirebaseAuth();
+  } catch {
+    showToast('Invalid Firebase config JSON. Copy the firebaseConfig object from Firebase Console.', 'error');
+  }
+}
+
+function ensureAuthReady() {
+  if (fbAuth) return true;
+  document.getElementById('firebase-config-details').open = true;
+  showToast('Connect your Firebase config below first (1-time setup).', 'error');
+  return false;
+}
+
+function renderAuthTopbar(user) {
+  const slot = document.getElementById('auth-topbar-slot');
+  if (!slot) return;
+  if (!user) {
+    slot.innerHTML = `<button type="button" class="btn-auth-pill" onclick="openAuthModal()">Sign In</button>`;
+    return;
+  }
+  const label = user.displayName || user.email || user.phoneNumber || 'Verified User';
+  const initial = label[0].toUpperCase();
+  const avatar = user.photoURL
+    ? `<img src="${user.photoURL}" alt="${label}" />`
+    : initial;
+
+  slot.innerHTML = `
+    <div class="user-chip" title="${label}">
+      <div class="user-avatar">${avatar}</div>
+      <span>${label.split('@')[0].slice(0, 14)}</span>
+      <button type="button" class="user-signout" onclick="signOutUser()" title="Sign Out">⏻</button>
+    </div>`;
+}
+
+function openAuthModal() {
+  document.getElementById('auth-modal').style.display = 'flex';
+}
+function closeAuthModal() {
+  document.getElementById('auth-modal').style.display = 'none';
+}
+
+function switchAuthTab(tab) {
+  document.querySelectorAll('.auth-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('.auth-panel').forEach(p => p.classList.toggle('active', p.id === `auth-panel-${tab}`));
+}
+
+async function signInWithGoogle() {
+  if (!ensureAuthReady()) return;
+  try {
+    const provider = new firebase.auth.GoogleAuthProvider();
+    await fbAuth.signInWithPopup(provider);
+    showToast('Signed in with Google!', 'success');
+  } catch (err) {
+    if (err.code === 'auth/popup-blocked') {
+      await fbAuth.signInWithRedirect(new firebase.auth.GoogleAuthProvider());
+    } else {
+      showToast(err.message || 'Google sign-in failed.', 'error');
+    }
+  }
+}
+
+async function sendPhoneOTP() {
+  if (!ensureAuthReady()) return;
+  const phone = (document.getElementById('auth-phone')?.value || '').trim().replace(/\s+/g, '');
+  if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
+    showToast('Enter a valid mobile number with country code (e.g. +919876543210).', 'error');
+    return;
+  }
+  try {
+    if (!recaptchaVerifier) {
+      recaptchaVerifier = new firebase.auth.RecaptchaVerifier('recaptcha-container', { size: 'normal' });
+    }
+    phoneConfirmation = await fbAuth.signInWithPhoneNumber(phone, recaptchaVerifier);
+    document.getElementById('phone-step-1').style.display = 'none';
+    document.getElementById('phone-step-2').style.display = 'block';
+    showToast('OTP sent to ' + phone, 'success');
+  } catch (err) {
+    showToast(err.message || 'Failed to send SMS OTP.', 'error');
+  }
+}
+
+async function verifyPhoneOTP() {
+  const code = (document.getElementById('auth-otp')?.value || '').trim();
+  if (!/^\d{6}$/.test(code) || !phoneConfirmation) {
+    showToast('Enter the 6-digit SMS OTP code.', 'error');
+    return;
+  }
+  try {
+    await phoneConfirmation.confirm(code);
+    showToast('Mobile number verified & signed in!', 'success');
+  } catch (err) {
+    showToast('Invalid OTP code. Please try again.', 'error');
+  }
+}
+
+function resetPhoneStep() {
+  document.getElementById('phone-step-1').style.display = 'block';
+  document.getElementById('phone-step-2').style.display = 'none';
+}
+
+function validateEmailPass() {
+  const email = (document.getElementById('auth-email')?.value || '').trim();
+  const pass  = document.getElementById('auth-password')?.value || '';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    showToast('Enter a valid email address.', 'error');
+    return null;
+  }
+  if (pass.length < 6) {
+    showToast('Password must be at least 6 characters.', 'error');
+    return null;
+  }
+  return { email, pass };
+}
+
+async function signUpWithEmail() {
+  if (!ensureAuthReady()) return;
+  const creds = validateEmailPass();
+  if (!creds) return;
+  try {
+    const res = await fbAuth.createUserWithEmailAndPassword(creds.email, creds.pass);
+    await res.user.sendEmailVerification();
+    await fbAuth.signOut();
+    showToast('Verification link sent to ' + creds.email + '. Verify email then sign in!', 'success');
+  } catch (err) {
+    showToast(err.message || 'Sign up failed.', 'error');
+  }
+}
+
+async function signInWithEmail() {
+  if (!ensureAuthReady()) return;
+  const creds = validateEmailPass();
+  if (!creds) return;
+  try {
+    const res = await fbAuth.signInWithEmailAndPassword(creds.email, creds.pass);
+    if (!res.user.emailVerified) {
+      await res.user.sendEmailVerification();
+      await fbAuth.signOut();
+      showToast('Email not verified yet. Sent a fresh verification link to ' + creds.email, 'error');
+      return;
+    }
+    showToast('Signed in!', 'success');
+  } catch (err) {
+    showToast(err.message || 'Invalid email or password.', 'error');
+  }
+}
+
+async function resetEmailPassword() {
+  if (!ensureAuthReady()) return;
+  const email = (document.getElementById('auth-email')?.value || '').trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    showToast('Enter your email address first.', 'error');
+    return;
+  }
+  try {
+    await fbAuth.sendPasswordResetEmail(email);
+    showToast('Password reset email sent to ' + email, 'success');
+  } catch (err) {
+    showToast(err.message || 'Could not send reset email.', 'error');
+  }
+}
+
+async function signOutUser() {
+  if (fbAuth) await fbAuth.signOut();
+  currentUser = null;
+  showToast('Signed out', 'info');
+}
+
 window.navigate              = navigate;
 window.setUnits              = setUnits;
 window.addWater              = addWater;
@@ -1550,5 +1807,20 @@ window.clearTodayFood        = clearTodayFood;
 window.aiGenerateWorkout     = aiGenerateWorkout;
 window.aiParseWorkoutPrompt  = aiParseWorkoutPrompt;
 window.clearTodayWorkout     = clearTodayWorkout;
+window.openAuthModal         = openAuthModal;
+window.closeAuthModal        = closeAuthModal;
+window.switchAuthTab         = switchAuthTab;
+window.saveFirebaseConfig    = saveFirebaseConfig;
+window.signInWithGoogle      = signInWithGoogle;
+window.sendPhoneOTP          = sendPhoneOTP;
+window.verifyPhoneOTP        = verifyPhoneOTP;
+window.resetPhoneStep        = resetPhoneStep;
+window.signUpWithEmail       = signUpWithEmail;
+window.signInWithEmail       = signInWithEmail;
+window.resetEmailPassword    = resetEmailPassword;
+window.signOutUser           = signOutUser;
 
-document.addEventListener('DOMContentLoaded', init);
+document.addEventListener('DOMContentLoaded', () => {
+  init();
+  initFirebaseAuth();
+});

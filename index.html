@@ -29,11 +29,88 @@
 
   <link rel="stylesheet" href="style.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <!-- Firebase Auth & Firestore (Real Google / Phone OTP / Email Verification) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 </head>
 <body>
 
 <!-- Toast Container -->
 <div id="toast-container" aria-live="polite"></div>
+
+<!-- ───────────────── AUTH MODAL ───────────────── -->
+<div class="auth-overlay" id="auth-modal" style="display:none" aria-modal="true" role="dialog">
+  <div class="auth-dialog">
+    <button type="button" class="auth-close" onclick="closeAuthModal()" aria-label="Close">✕</button>
+    <div class="auth-header">
+      <div class="logo-badge" style="margin:0 auto .65rem">⚡</div>
+      <h2>Sign In to Muscle Tracker</h2>
+      <p>Verified accounts sync your diet, workouts &amp; progress across all devices.</p>
+    </div>
+
+    <!-- Auth Tabs -->
+    <div class="auth-tabs">
+      <button type="button" class="auth-tab active" data-tab="google" onclick="switchAuthTab('google')">Google</button>
+      <button type="button" class="auth-tab" data-tab="phone" onclick="switchAuthTab('phone')">Mobile OTP</button>
+      <button type="button" class="auth-tab" data-tab="email" onclick="switchAuthTab('email')">Email</button>
+    </div>
+
+    <!-- Tab 1: Google -->
+    <div class="auth-panel active" id="auth-panel-google">
+      <button type="button" class="btn-google" onclick="signInWithGoogle()">
+        <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59a14.5 14.5 0 0 1 0-9.18l-7.98-6.19a24.0 24.0 0 0 0 0 21.56l7.98-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+        Continue with Google Account
+      </button>
+      <p class="auth-note">Instant verified sign-in using your Google account.</p>
+    </div>
+
+    <!-- Tab 2: Mobile Number OTP -->
+    <div class="auth-panel" id="auth-panel-phone">
+      <div id="phone-step-1">
+        <label class="auth-label">Mobile Number (with country code)
+          <input type="tel" id="auth-phone" placeholder="+91 9876543210" autocomplete="tel" />
+        </label>
+        <div id="recaptcha-container" style="margin:.6rem 0"></div>
+        <button type="button" class="btn full" id="btn-send-otp" onclick="sendPhoneOTP()">Send Verification OTP</button>
+      </div>
+      <div id="phone-step-2" style="display:none">
+        <label class="auth-label">Enter 6-Digit SMS OTP
+          <input type="text" id="auth-otp" placeholder="123456" maxlength="6" inputmode="numeric" />
+        </label>
+        <button type="button" class="btn full" id="btn-verify-otp" onclick="verifyPhoneOTP()">Verify &amp; Sign In</button>
+        <button type="button" class="btn-ghost" style="width:100%;margin-top:.5rem" onclick="resetPhoneStep()">Change Number</button>
+      </div>
+      <p class="auth-note">Requires a valid mobile number. You will receive a real SMS OTP.</p>
+    </div>
+
+    <!-- Tab 3: Email & Password -->
+    <div class="auth-panel" id="auth-panel-email">
+      <label class="auth-label">Valid Email Address
+        <input type="email" id="auth-email" placeholder="you@example.com" autocomplete="email" />
+      </label>
+      <label class="auth-label" style="margin-top:.65rem">Password (min 6 characters)
+        <input type="password" id="auth-password" placeholder="••••••••" autocomplete="current-password" />
+      </label>
+      <div class="auth-btn-row">
+        <button type="button" class="btn" onclick="signInWithEmail()">Sign In</button>
+        <button type="button" class="btn-outline" onclick="signUpWithEmail()">Create Account</button>
+      </div>
+      <button type="button" class="auth-link" onclick="resetEmailPassword()">Forgot password? Send reset email</button>
+      <p class="auth-note">New accounts require clicking the verification link sent to your email.</p>
+    </div>
+
+    <!-- Firebase Setup Status / Config -->
+    <details class="manual-details" id="firebase-config-details">
+      <summary id="firebase-status-summary">⚙️ Firebase Auth Setup (Required Once)</summary>
+      <div style="margin-top:.75rem">
+        <p class="muted-note" style="margin-bottom:.5rem">Paste your Firebase Web App config JSON (from Firebase Console → Project Settings → Web App) to activate real Google, SMS OTP &amp; Email verification:</p>
+        <textarea id="firebase-config-input" rows="5" class="auth-textarea" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'></textarea>
+        <button type="button" class="btn-outline" style="width:100%;margin-top:.5rem;justify-content:center" onclick="saveFirebaseConfig()">Save &amp; Connect Firebase</button>
+      </div>
+    </details>
+  </div>
+</div>
 
 <!-- ───────────────── SIDEBAR ───────────────── -->
 <aside class="sidebar" id="sidebar">
@@ -86,6 +163,9 @@
         <button type="button" id="unit-imperial" class="unit-btn" onclick="setUnits('imperial')">LBS/FT</button>
       </div>
       <span class="greeting" id="greeting">Welcome!</span>
+      <div id="auth-topbar-slot">
+        <button type="button" class="btn-auth-pill" onclick="openAuthModal()">Sign In</button>
+      </div>
     </div>
   </header>
 
