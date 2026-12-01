@@ -1130,9 +1130,16 @@ const AI_MEAL_POOLS = {
   vegetarian: [
     { name: 'Greek Yogurt Parfait with Oats & Chia', meal: 'Breakfast', cal: 440, prot: 28, carb: 54, fat: 12, fiber: 9, sugar: 12, sodium: 110 },
     { name: 'Paneer Bhurji, Lentil Dal & Brown Rice', meal: 'Lunch', cal: 580, prot: 34, carb: 64, fat: 19, fiber: 10, sugar: 4, sodium: 360 },
-    { name: 'Whey Protein Shake & Peanut Butter Apple', meal: 'Snack', cal: 310, prot: 27, carb: 26, fat: 11, fiber: 5, sugar: 14, sodium: 130 },
+    { name: 'Soya Chunks Stir-Fry & Peanut Butter Apple', meal: 'Snack', cal: 330, prot: 28, carb: 28, fat: 11, fiber: 6, sugar: 14, sodium: 150 },
     { name: 'Tofu & Quinoa Stir-Fry with Broccoli', meal: 'Dinner', cal: 490, prot: 32, carb: 52, fat: 16, fiber: 8, sugar: 5, sodium: 310 },
     { name: 'Cottage Cheese Bowl & Mixed Nuts', meal: 'Post-Workout', cal: 320, prot: 24, carb: 12, fat: 19, fiber: 3, sugar: 4, sodium: 280 },
+  ],
+  eggetarian: [
+    { name: '4 Boiled Eggs (2 Whole + 2 Whites) & Oats with Milk', meal: 'Breakfast', cal: 470, prot: 32, carb: 48, fat: 16, fiber: 6, sugar: 8, sodium: 240 },
+    { name: 'Paneer & Moong Dal Curry with 2 Whole Wheat Rotis', meal: 'Lunch', cal: 560, prot: 34, carb: 62, fat: 18, fiber: 10, sugar: 4, sodium: 360 },
+    { name: 'Greek Yogurt / Curd, Roasted Chana & Almonds', meal: 'Snack', cal: 290, prot: 20, carb: 22, fat: 14, fiber: 5, sugar: 5, sodium: 90 },
+    { name: '3-Egg Bhurji, Soya Chunks & Brown Rice', meal: 'Dinner', cal: 550, prot: 40, carb: 52, fat: 19, fiber: 7, sugar: 3, sodium: 340 },
+    { name: '4 Egg Whites Omelette & Whole-Grain Toast', meal: 'Post-Workout', cal: 270, prot: 26, carb: 26, fat: 5, fiber: 4, sugar: 3, sodium: 280 },
   ],
   keto: [
     { name: '3-Egg Omelette with Spinach & Avocado', meal: 'Breakfast', cal: 460, prot: 24, carb: 7, fat: 37, fiber: 5, sugar: 2, sodium: 340 },
@@ -1161,7 +1168,12 @@ async function aiGenerateMealPlan() {
   try {
     let generated = null;
     if (state.geminiKey) {
-      const prompt = `Create a ${count}-meal daily ${style} diet plan for ${goal} goal targeting ${t.calories} kcal, ${t.protein}g protein, ${t.carbs}g carbs, ${t.fat}g fat. Return ONLY a JSON array of objects with keys: name, meal (Breakfast/Lunch/Dinner/Snack/Post-Workout), cal, prot, carb, fat, fiber, sugar, sodium.`;
+      const styleDesc = style === 'eggetarian'
+        ? 'eggetarian (vegetarian + eggs only, strictly NO meat/fish and NO whey protein powder)'
+        : style === 'vegetarian'
+          ? 'vegetarian (strictly NO meat/fish/eggs and NO whey protein powder)'
+          : style;
+      const prompt = `Create a ${count}-meal daily ${styleDesc} diet plan for ${goal} goal targeting ${t.calories} kcal, ${t.protein}g protein, ${t.carbs}g carbs, ${t.fat}g fat. Return ONLY a JSON array of objects with keys: name, meal (Breakfast/Lunch/Dinner/Snack/Post-Workout), cal, prot, carb, fat, fiber, sugar, sodium.`;
       const cloud = await callGeminiJSON(prompt);
       if (Array.isArray(cloud) && cloud.length) generated = cloud;
     }
