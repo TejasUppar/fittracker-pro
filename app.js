@@ -1630,15 +1630,24 @@ function initFirebaseAuth() {
 }
 
 function saveFirebaseConfig() {
-  const raw = (document.getElementById('firebase-config-input')?.value || '').trim();
+  let raw = (document.getElementById('firebase-config-input')?.value || '').trim();
   try {
+    // Support pasting full JS snippet: const firebaseConfig = { apiKey: "...", ... };
+    const braceMatch = raw.match(/\{[\s\S]*\}/);
+    if (braceMatch) raw = braceMatch[0];
+    // Quote unquoted JS keys and convert single quotes to double quotes
+    raw = raw
+      .replace(/(['"])?([a-zA-Z0-9_]+)\1\s*:/g, '"$2":')
+      .replace(/'([^']*)'/g, '"$1"')
+      .replace(/,\s*}/g, '}');
+
     const cfg = JSON.parse(raw);
     if (!cfg.apiKey || !cfg.authDomain) throw new Error('Missing apiKey or authDomain');
     localStorage.setItem(FB_CFG_KEY, JSON.stringify(cfg));
     showToast('Firebase connected! You can now sign in.', 'success');
     initFirebaseAuth();
   } catch {
-    showToast('Invalid Firebase config JSON. Copy the firebaseConfig object from Firebase Console.', 'error');
+    showToast('Could not read Firebase config. Paste the { apiKey: ... } block from Firebase Console.', 'error');
   }
 }
 
