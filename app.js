@@ -1632,14 +1632,16 @@ function initFirebaseAuth() {
 function saveFirebaseConfig() {
   let raw = (document.getElementById('firebase-config-input')?.value || '').trim();
   try {
-    // Support pasting full JS snippet: const firebaseConfig = { apiKey: "...", ... };
+    // Strip JS single-line and multi-line comments
+    raw = raw.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+    // Extract { ... } block if full const firebaseConfig = { ... }; was pasted
     const braceMatch = raw.match(/\{[\s\S]*\}/);
     if (braceMatch) raw = braceMatch[0];
-    // Quote unquoted JS keys and convert single quotes to double quotes
+    // Quote unquoted object keys ONLY after { or , (avoids touching https:// inside strings)
     raw = raw
-      .replace(/(['"])?([a-zA-Z0-9_]+)\1\s*:/g, '"$2":')
+      .replace(/([{,]\s*)(['"]?)([a-zA-Z0-9_]+)\2\s*:/g, '$1"$3":')
       .replace(/'([^']*)'/g, '"$1"')
-      .replace(/,\s*}/g, '}');
+      .replace(/,\s*([}\]])/g, '$1');
 
     const cfg = JSON.parse(raw);
     if (!cfg.apiKey || !cfg.authDomain) throw new Error('Missing apiKey or authDomain');
