@@ -1563,12 +1563,21 @@ function clearTodayWorkout() {
 
 // ─── Firebase Authentication (Google / Phone OTP / Verified Email) ──
 const FB_CFG_KEY = 'mt_firebase_config';
+const DEFAULT_FIREBASE_CONFIG = {
+  apiKey: "AIzaSyA5Ls6gTZpL_dpnnIVdRf_SVupeu6k_uic",
+  authDomain: "muscle-tracker-14702.firebaseapp.com",
+  projectId: "muscle-tracker-14702",
+  storageBucket: "muscle-tracker-14702.firebasestorage.app",
+  messagingSenderId: "491994075392",
+  appId: "1:491994075392:web:cb6a9b7eb5e404718b63e5",
+  measurementId: "G-6V996VJ6V6"
+};
 
 function getFirebaseConfig() {
   try {
     const raw = localStorage.getItem(FB_CFG_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch { return null; }
+    return raw ? JSON.parse(raw) : DEFAULT_FIREBASE_CONFIG;
+  } catch { return DEFAULT_FIREBASE_CONFIG; }
 }
 
 function initFirebaseAuth() {
