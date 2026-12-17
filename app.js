@@ -1823,7 +1823,55 @@ async function signOutUser() {
   showToast('Signed out', 'info');
 }
 
+// ─── Cross-OS App Install (Windows, macOS, Linux, Android, iOS) ──
+let deferredInstallPrompt = null;
+
+function isStandaloneApp() {
+  return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+}
+
+function updateInstallButtons() {
+  const installed = isStandaloneApp();
+  ['btn-install-sidebar', 'btn-install-top'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = installed ? 'none' : '';
+  });
+}
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  updateInstallButtons();
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  updateInstallButtons();
+  showToast('Muscle Tracker installed as an App!', 'success');
+});
+
+async function installApp() {
+  if (deferredInstallPrompt) {
+    deferredInstallPrompt.prompt();
+    const { outcome } = await deferredInstallPrompt.userChoice;
+    if (outcome === 'accepted') showToast('Installing Muscle Tracker...', 'success');
+    deferredInstallPrompt = null;
+    return;
+  }
+  const ua = navigator.userAgent || '';
+  if (/iPhone|iPad|iPod/i.test(ua)) {
+    showToast('iOS/iPadOS: Tap Share (↑) → "Add to Home Screen"', 'info');
+  } else if (/Android/i.test(ua)) {
+    showToast('Android: Tap Chrome Menu (⋮) → "Install app" or "Add to Home screen"', 'info');
+  } else if (/Mac/i.test(ua)) {
+    showToast('macOS: Use Chrome/Edge → Address bar Install icon (⊕) or Safari → File → Add to Dock', 'info');
+  } else {
+    showToast('Desktop: Click the Install icon (⊕) in Chrome/Edge address bar or Menu → Install Muscle Tracker', 'info');
+  }
+}
+
 window.navigate              = navigate;
+window.installApp            = installApp;
 window.setUnits              = setUnits;
 window.addWater              = addWater;
 window.logWeight             = logWeight;
@@ -1855,4 +1903,5 @@ window.signOutUser           = signOutUser;
 document.addEventListener('DOMContentLoaded', () => {
   init();
   initFirebaseAuth();
+  updateInstallButtons();
 });

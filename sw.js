@@ -1,4 +1,4 @@
-const CACHE = 'muscletracker-v9';
+const CACHE = 'muscletracker-v10';
 const ASSETS = [
   './',
   './index.html',

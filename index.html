@@ -21,6 +21,8 @@
   <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="icon" type="image/png" href="icon-192.png" />
   <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="msapplication-TileColor" content="#090b10" />
+  <meta name="msapplication-TileImage" content="icon-192.png" />
 
   <!-- Typography -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -143,7 +145,8 @@
   </nav>
 
   <div class="sidebar-footer">
-    <div class="status-pill"><span class="status-dot"></span> Offline-Ready PWA</div>
+    <button type="button" class="btn-outline" id="btn-install-sidebar" onclick="installApp()" style="width:100%;justify-content:center;margin-bottom:.35rem">⬇ Install App</button>
+    <div class="status-pill"><span class="status-dot"></span> Cross-OS App Ready</div>
     <div id="today-date" class="footer-date"></div>
   </div>
 </aside>
@@ -162,6 +165,7 @@
         <button type="button" id="unit-metric" class="unit-btn active" onclick="setUnits('metric')">KG/CM</button>
         <button type="button" id="unit-imperial" class="unit-btn" onclick="setUnits('imperial')">LBS/FT</button>
       </div>
+      <button type="button" class="btn-ghost" id="btn-install-top" onclick="installApp()" title="Install as App on Windows, Mac, Linux, Android or iOS">⬇ App</button>
       <span class="greeting" id="greeting">Welcome!</span>
       <div id="auth-topbar-slot">
         <button type="button" class="btn-auth-pill" onclick="openAuthModal()">Sign In</button>

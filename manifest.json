@@ -1,12 +1,16 @@
 {
+  "id": "muscle-tracker-app",
   "name": "Muscle Tracker",
   "short_name": "Muscle Tracker",
-  "description": "Muscle Gain & Fat Loss Tracker – Diet, Workouts, Progress",
+  "description": "Precision Muscle Gain & Fat Loss Tracker — Diet, Workouts, Progress",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
   "background_color": "#090b10",
   "theme_color": "#090b10",
-  "orientation": "portrait-primary",
+  "orientation": "any",
+  "prefer_related_applications": false,
   "icons": [
     {
       "src": "icon-192.png",
